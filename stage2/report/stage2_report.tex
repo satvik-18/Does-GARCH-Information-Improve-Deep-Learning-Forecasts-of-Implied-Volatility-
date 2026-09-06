@@ -182,6 +182,78 @@ decisively (9{,}019 against 9{,}247). The persistence conclusion therefore does 
 depend on the distributional assumption; the Gaussian model is retained because the
 brief specifies a basic GARCH(1,1).
 
+\subsection*{Post-estimation diagnostics}
+
+Estimating the model is not the same as validating it. The specification claims
+that dividing each return by its own conditional standard deviation leaves a
+series free of the structure the model was fitted to remove, $z_t = \epsilon_t /
+\sigma_t \sim \text{i.i.d.}(0,1)$. Table~\ref{tab:diag} reports the tests, at
+5, 10 and 22 lags, for both distributional assumptions.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Diagnostics on standardized residuals $z_t = \epsilon_t/\sigma_t$.
+Ljung--Box on $z_t^2$ takes $h-2$ degrees of freedom for the estimated variance
+parameters. $p$-values in parentheses.}\label{tab:diag}
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{3}{c}{\textbf{Gaussian}} & \multicolumn{3}{c}{\textbf{Student-$t$}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+& $h=5$ & $h=10$ & $h=22$ & $h=5$ & $h=10$ & $h=22$ \\
+\midrule
+Ljung--Box $z_t$   & 7.18 & 9.37 & 36.03 & 7.35 & 9.37 & 34.79 \\
+                   & (0.208) & (0.497) & (0.030) & (0.196) & (0.497) & (0.041) \\
+Ljung--Box $z_t^2$ & 5.96 & 11.19 & 14.62 & 4.57 & 11.35 & 19.11 \\
+                   & (0.114) & (0.191) & (0.798) & (0.206) & (0.183) & (0.515) \\
+ARCH-LM $z_t$      & 6.07 & 11.25 & 14.57 & 4.70 & 11.28 & 19.59 \\
+                   & (0.299) & (0.338) & (0.880) & (0.454) & (0.336) & (0.609) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The variance equation is correctly specified.} This is the result that
+matters, since everything from Section~5 onward uses $\sigma_t$ as a volatility
+measure. Ljung--Box on squared standardized residuals gives $Q(10) = 11.19$
+($p = 0.19$) where the same test on raw squared returns gave $3{,}955$; ARCH-LM
+falls from $\text{LM} = 1{,}109$ to $6.07$ ($p = 0.30$). Nothing rejects at any
+horizon under either distribution. Figure~\ref{fig:acfz} makes the same point
+visually: one of 22 lags of the ACF of $z_t^2$ lies outside the 95\% band, which
+is what a correctly specified model produces by chance, against all 22 for raw
+squared returns. The volatility clustering established in Section~3 has been
+absorbed essentially completely.
+
+\paragraph{One borderline result, in the mean rather than the variance.}
+Ljung--Box on $z_t$ itself is comfortable at 5 and 10 lags but marginal at 22
+($Q = 36.0$, $p = 0.030$; $34.8$ and $p=0.041$ under Student-$t$). No individual
+autocorrelation is large---the largest is $-0.045$ at lag 22 against a band of
+$\pm 0.032$---and the statistic accumulates from many small negative values, part
+of which is the mild negative first-order autocorrelation of daily index returns,
+a microstructure effect rather than forecastable signal. A richer mean equation
+would be chasing an economically trivial amount of predictability, and Section~3
+already established that the direction of returns is close to unforecastable. The
+constant-mean specification is retained.
+
+\paragraph{Fat tails survive, and so does skewness.} Filtering cuts kurtosis from
+19.31 in raw returns to 5.16 in $z_t$: most of the excess was conditional
+heteroskedasticity, which is what the model is for. What remains is not Gaussian.
+The empirical 0.1\% quantile of $z_t$ is $-4.98$ against $-3.09$ under the Normal,
+so the Gaussian fit materially understates crash probability; the Student-$t$ at
+$\nu = 5.48$ corrects that left tail ($-4.40$ theoretical), which is why BIC
+prefers it so decisively, but overstates the right, where its 99.9\% quantile of
+$+4.40$ meets an empirical $+3.18$. The cause is asymmetry: skewness of $z_t$ is
+$-0.65$, essentially unchanged from the $-0.64$ of raw returns, so the symmetric
+variance equation has removed the clustering without touching the asymmetry, and
+no symmetric innovation distribution can match both tails at once
+(Figure~\ref{fig:qq}). This is the leverage effect---bad news raises volatility
+more than good news of the same magnitude---and it points to GJR or EGARCH with a
+skewed-$t$ innovation as the natural extension, noted here rather than pursued.
+
+The specification is therefore adequate for the purpose of this stage. The
+residual issues concern the shape of the innovation distribution, affecting
+standard errors and tail-risk statements rather than the fitted volatility path,
+and the diagnostics support carrying the Student-$t$ specification into the
+forecasting stage.
+
 \section{VIX and GARCH volatility compared}
 
 The conditional volatility series is returned in daily percentage units and is
@@ -247,6 +319,16 @@ ARCH-LM returns $\text{LM} = 1{,}109$ with $p \approx 10^{-237}$.
 \textbf{Is GARCH volatility highly persistent?} Yes. $\alpha+\beta = 0.9573$ implies a
 half-life of 15.9 trading days, with a long-run annualised volatility of 15.95; under
 Student-$t$ errors persistence rises to 0.984.
+
+\textbf{Is the GARCH(1,1) specification adequate?} For the conditional variance,
+yes. Ljung--Box on squared standardized residuals gives $Q(10) = 11.19$
+($p = 0.19$) against $3{,}955$ on raw squared returns, ARCH-LM falls from
+$1{,}109$ to $6.07$ ($p = 0.30$), and neither rejects at 5, 10 or 22 lags under
+either distribution. Ljung--Box on $z_t$ is marginal at 22 lags ($p = 0.030$),
+accumulated from many small negative autocorrelations rather than any single large
+one. Residual kurtosis falls from 19.31 to 5.16 but skewness is unchanged at
+$-0.65$: an asymmetric variance equation with skewed-$t$ innovations is the
+natural extension.
 
 \textbf{How closely do VIX and GARCH volatility move together?} Closely in levels
 (Pearson 0.833, ranging 0.663--0.889 across four-year sub-periods), hardly at all in
@@ -323,6 +405,22 @@ annualised volatility points and share a single axis.}\label{fig:overlay}
 \caption{VIX minus annualised GARCH volatility. The predominance of positive values is
 the variance risk premium; the negative spikes follow extreme single-day returns.}
 \label{fig:gap}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig8_acf_std_resid.png}
+\caption{Sample autocorrelation of the standardized residuals $z_t$ (left) and of
+their squares (right), Gaussian GARCH(1,1), lags 1--22. Compare the right panel
+with Figure~\ref{fig:acfret}: the clustering is gone.}\label{fig:acfz}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig9_qq_std_resid.png}
+\caption{Quantile--quantile plots of the standardized residuals. Reference
+quantiles for the Student-$t$ are rescaled by $\sqrt{(\nu-2)/\nu}$ so that both
+panels are compared against a unit-variance distribution and the 45$^\circ$ line
+is the correct target. The residuals depart from the line in opposite directions
+at the two ends, which is skewness rather than tail thickness.}\label{fig:qq}
 \end{figure}
 
 \end{document}

@@ -51,6 +51,27 @@ N = {
  "corr": {"level":float(g.corr(v)),"spearman":float(g.corr(v,method="spearman")),
    "log":float(np.log(g).corr(np.log(v))),"diff":float(dg.corr(dv)),
    "lead1":float(dg.shift(-1).corr(dv))},
+ "diag": {name: {
+   "lb_z":  {str(h): [float(acorr_ljungbox(z, lags=[h], return_df=True).lb_stat.iloc[0]),
+                      float(acorr_ljungbox(z, lags=[h], return_df=True).lb_pvalue.iloc[0])]
+             for h in (5,10,22)},
+   "lb_z2": {str(h): [float(acorr_ljungbox(z**2, lags=[h], model_df=2, return_df=True).lb_stat.iloc[0]),
+                      float(acorr_ljungbox(z**2, lags=[h], model_df=2, return_df=True).lb_pvalue.iloc[0])]
+             for h in (5,10,22)},
+   "arch_lm": {str(h): [float(het_arch(z, nlags=h)[0]), float(het_arch(z, nlags=h)[1])]
+               for h in (5,10,22)},
+   "acf_z":  {str(L): float(acf(z,    nlags=22, fft=True)[L]) for L in [1,2,5,10,22]},
+   "acf_z2": {str(L): float(acf(z**2, nlags=22, fft=True)[L]) for L in [1,2,5,10,22]},
+   "n_outside_band": [int((np.abs(acf(z,    nlags=22, fft=True)[1:]) > band).sum()),
+                      int((np.abs(acf(z**2, nlags=22, fft=True)[1:]) > band).sum())],
+   "skew": float(stats.skew(z)), "kurt": float(stats.kurtosis(z, fisher=False)),
+   "jb": [float(stats.jarque_bera(z)[0]), float(stats.jarque_bera(z)[1])],
+   "q001": float(np.quantile((z-z.mean())/z.std(), 0.001)),
+   "q999": float(np.quantile((z-z.mean())/z.std(), 0.999)),
+  } for name, z in [("gaussian", res.std_resid), ("studentt", rt.std_resid)]},
+ "diag_ref": {"norm_q001": float(stats.norm.ppf(0.001)),
+   "t_q001": float(stats.t.ppf(0.001, rt.params["nu"]) * np.sqrt((rt.params["nu"]-2)/rt.params["nu"])),
+   "t_q999": float(stats.t.ppf(0.999, rt.params["nu"]) * np.sqrt((rt.params["nu"]-2)/rt.params["nu"]))},
 }
 json.dump(N, open("numbers.json","w"), indent=1)
 print(json.dumps(N, indent=1)[:2000])
