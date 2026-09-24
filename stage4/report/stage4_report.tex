@@ -1,0 +1,253 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{./}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+\bibliographystyle{chicago}
+
+\captionsetup[figure]{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{0.2em}
+\renewcommand{\arraystretch}{1.02}
+
+\title{\vspace{-1.4cm}\textbf{Stage 4: GARCH Forecasting Information Without Data Leakage}\\[0.3em]
+\large Does GARCH Information Improve Forecasts of Implied Volatility?}
+\author{Satvik Sharma}
+\date{September 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.8em}
+
+\section{Objective}
+
+The question for this stage is: \emph{what GARCH information would actually have been
+available at the close of day $t$?} The conditional-volatility series built in Stage~2 does
+not answer it. Its parameters were estimated once, on the full 2012--2026 sample, so the value
+it assigns to any date in, say, 2013 was filtered with parameters fitted partly to the COVID
+crash and the 2025 sell-off. The GARCH recursion itself is causal; the leak runs entirely
+through the parameters. Used as a forecasting input, that series would let future information
+into every prediction, and any gain it produced in the next stage could not be interpreted.
+
+This stage replaces it with a feature set in which every value is a function only of data
+dated on or before its own row:
+\[
+\text{information up to } t \;\longrightarrow\; \text{GARCH} \;\longrightarrow\;
+\hat\sigma_{t+1|t},\quad \mathrm{GARCHVOL}_{t,22}.
+\]
+
+\section{Construction}
+
+\paragraph{Timing.} At the close of day $t$ the S\&P~500 close $P_t$ is known (the index
+closes at 16:00~ET, fifteen minutes before the VIX), so the return
+$r_t = 100\log(P_t/P_{t-1})$ is available. A GARCH(1,1) \citep{bollerslev1986} with constant mean is estimated on
+$\{r_s : s\le t\}$, and forecasts are made from that fit. Two timing points are distinct and
+both are handled. The \emph{parameters} $\hat\theta_t$ use data up to $t$ only. The
+\emph{state} uses today's return,
+\[
+\hat\sigma^2_{t+1|t} = \hat\omega_t + \hat\alpha_t\,(r_t-\hat\mu_t)^2 + \hat\beta_t\,\hat\sigma^2_{t|t-1},
+\]
+whereas the Stage~2 series in row $t$ is $\sigma_{t|t-1}$, which does not see $r_t$ and is
+therefore also one day stale. The difference is visible in the data: the real-time feature
+peaks at 130.7 on 16~March~2020, the day of the $-12.8\%$ crash, while the Stage~2 series
+peaked a day later.
+
+\paragraph{The 22-day measure.} For GARCH(1,1), with $\phi=\alpha+\beta$ and
+$\bar\sigma^2=\omega/(1-\phi)$, the multi-step forecast is
+$E_t\sigma^2_{t+h} = \bar\sigma^2 + \phi^{h-1}(\hat\sigma^2_{t+1|t}-\bar\sigma^2)$, and
+\[
+\mathrm{GARCHVOL}_{t,22} = \sqrt{\frac{252}{22}\sum_{h=1}^{22} E_t\!\left(\sigma^2_{t+h}\right)} ,
+\qquad
+\mathrm{GARCHVOL}_{t,1} = \sqrt{252}\,\hat\sigma_{t+1|t}.
+\]
+Twenty-two trading days is the closest match to the 30 calendar days spanned by the VIX,
+starting the next day. Because returns are in percent, both are in VIX points.
+
+\paragraph{Design.} Table~\ref{tab:design} sets out the choices. The primary specification
+was fixed before any output was examined, and all four are exported so that the choice among
+them in the next stage can be made on the validation block alone. The S\&P~500 series is taken
+from its full 1990--2026 history, so on the first feature date (3~January~2012) the rolling
+window already holds ten years of returns and no Stage~3 observation is lost to burn-in. The
+returns reproduce the Stage~2 returns exactly on every Stage~2 date, and no S\&P trading day
+inside the sample is missing from the Stage~2 calendar.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Design of the real-time GARCH estimation.}\label{tab:design}
+\begin{tabular}{p{2.7cm}p{5.6cm}p{7.2cm}}
+\toprule
+Choice & Decision & Reason \\
+\midrule
+Model & GARCH(1,1), constant mean & As in Stage 2 \\
+Innovations & Student-$t$ (primary); Gaussian & Stage 2: BIC 9,019 vs 9,247 and a much better left tail \\
+Window & Rolling 2,500 days (primary); expanding from 1990 & 2,500 is the \citet{fernandes2014} window; $\approx$10 years always spans a crisis \\
+Refit frequency & Every trading day & A fit takes $\approx$20\,ms; no reason to freeze parameters \\
+Starting values & Cold start each day & Each value is a pure function of $\{r_s:s\le t\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This gives $3{,}680$ dates $\times$ 4 specifications $= 14{,}720$ separately estimated models.
+All converged at the first attempt; the fallback (restart from the previous day's estimate,
+which is still past information) was never needed.
+
+\section{Verification}
+
+\paragraph{Structural.} Every row records the first and last date of its estimation window;
+the last date equals the row's own date in all $3{,}680\times4$ cases, and the rolling window
+always holds exactly 2,500 returns.
+
+\paragraph{Arithmetic.} On 25 dates (20 random and the five with the highest persistence),
+$\hat\sigma^2_{t+1|t}$ was recomputed by hand from the recursion above and
+$\mathrm{GARCHVOL}_{t,22}$ from the closed form. Both match the \texttt{arch} output to
+$10^{-14}$, including at the $\phi\approx1$ boundary.
+
+\paragraph{The leakage test.} If a value dated $t$ uses no information after $t$, then
+replacing everything after $t$ cannot change it. For twelve random dates $t^*$, every return
+after $t^*$ was replaced, once by a bootstrap resample of 2012--2026 returns (a future that
+could have happened) and once by fat-tailed noise at five times the normal scale with a
+$-20\%$ crash on the next day, and the features at $t^*$ were recomputed. Across all 96
+comparisons (12 dates $\times$ 2 futures $\times$ 4 specifications) the change was exactly
+zero. Applied to a GARCH estimated once on the full sample, the same test---using only the
+\emph{plausible} alternative future---moves the value at $t^*$ by 1.30 VIX points on
+average and by as much as 4.32.
+
+\section{Findings}
+
+\paragraph{Size of the leak.} Table~\ref{tab:leak} compares the real-time one-day feature with
+the same quantity computed from full-sample Student-$t$ parameters. The two are close on
+average---correlations above 0.99---but differ by up to 7.8 VIX points on individual crisis
+days. A modest average leak is still a leak: without this construction, part of any
+improvement found in Stage~5 could be information from the future; with it, none can.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Full-sample (leaky) minus real-time one-day feature, $\mathrm{GARCHVOL}_{t,1}$,
+rolling Student-$t$, by Stage 3 block (feature dates).}\label{tab:leak}
+\begin{tabular}{lrrrr}
+\toprule
+Block & Mean $|\text{diff}|$ & Max $|\text{diff}|$ & Mean diff & Correlation \\
+\midrule
+Training   & 0.66 & 7.79 & $-0.10$ & 0.995 \\
+Validation & 0.40 & 4.31 & $-0.13$ & 0.997 \\
+Test       & 0.32 & 2.58 & $-0.23$ & 0.999 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Parameter instability.} Figure~\ref{fig:params} shows the parameters re-estimated
+every day. Under the primary specification $\alpha$ ranges from 0.08 to 0.22, $\beta$ from
+0.76 to 0.92 and $\nu$ from 4.7 to 8.3. The single full-sample estimate ($\alpha=0.167$,
+$\beta=0.817$, $\nu=5.48$) is an average over regimes a forecaster had not yet seen, which is
+exactly why it cannot be used. Persistence is also much higher in long windows: median
+half-lives are 27 to 179 days across the four specifications, against 16 days for the Stage~2
+fit on 2012--2026 alone, because windows reaching back into 2008 contain one long, slowly
+decaying volatility episode---the effect of structural change on estimated GARCH persistence
+described by \citet{lamoureux1990}.
+
+\paragraph{The IGARCH boundary.} The rolling Student-$t$ reaches $\alpha+\beta>0.999$ on
+460 of 3,680 days, mostly in 2017--18 (windows that still contain 2008 but end in the unusually
+calm 2017) and again in 2025--26. On those days the model is effectively integrated and the
+22-day measure barely mean-reverts. This is not a leakage problem---it is what a real-time
+forecaster would have estimated---but it makes the 22-day feature depend on the specification.
+The Gaussian and expanding-window versions never come near the boundary.
+
+\paragraph{The two horizons.} Because volatility is usually below its long-run level, the
+22-day measure lies above the one-day measure on 95\% of training days (by 1.23 points on
+average for rolling-$t$), and closes part of the gap to the VIX: on the training block the
+mean VIX premium over GARCH volatility is 1.53 points for the 22-day measure and 2.77 for the
+one-day measure, consistent with the variance risk premium documented in Stage 2 and by
+\citet{liu2015}. All eight features correlate 0.86--0.88 with $\mathrm{VIX}_t$ on the training
+block. That high correlation is also a caution: much of what they carry is already in the
+own-history baseline, and whether anything \emph{incremental} remains is the question for
+Stage~5. Only the training block was examined for these descriptives.
+
+\section{Output and rules for use}
+
+\texttt{stage4/data/stage4\_garch\_features.csv} holds 3,680 rows, indexed by the date $t$ at
+whose close the row was known, with $\hat\sigma_{t+1|t}$, $\mathrm{GARCHVOL}_{t,1}$ and
+$\mathrm{GARCHVOL}_{t,22}$ for each of the four specifications, the Stage~3 block label, and an
+audit trail for the primary specification (window start and end, number of observations,
+every parameter, convergence flag). \texttt{stage4\_param\_paths.csv} holds the daily
+parameter paths for all four. The full-sample series and the VIX itself are deliberately
+excluded so that neither can enter the forecasting experiment by accident. Five rules govern
+its use in Stage~5:
+\begin{enumerate}\itemsep1pt
+\item Merge on date: row $t$'s GARCH features accompany $\mathrm{VIX}_t$, and the target is
+$\mathrm{VIX}_{t+1}$.
+\item Lagged GARCH inputs (for example an LSTM sequence over $t-20,\dots,t$) are formed by
+shifting the column, so each lag keeps the value computed on its own date. Recomputing past
+values with today's parameters would reintroduce the leak.
+\item Scalers are fitted on the training block only, as in Stage~3.
+\item The choice among the four specifications, and between the one-day and 22-day measures,
+is made on the validation block only.
+\item The \texttt{garch\_vol\_*} columns of the Stage~2 data file are not used for forecasting.
+\end{enumerate}
+
+\section{Conclusions}
+
+A GARCH feature set in which every value depends only on information available at its own
+date has been constructed and tested: 14,720 daily re-estimations, exact agreement with hand
+calculations, and exact invariance to arbitrary changes in the future, against a
+full-sample benchmark that fails the same test. Along the way, the construction shows that
+GARCH parameters are unstable over the sample and that the rolling Student-$t$ spends 12.5\%
+of days at the IGARCH boundary, so the 22-day measure is specification-dependent.
+
+\paragraph{Open questions.} (i) Rolling or expanding window as the headline specification in
+Stage~5, or should the choice be left to the validation block as proposed here? (ii) Given the
+boundary behaviour, should an asymmetric model (GJR or EGARCH with skewed-$t$ innovations,
+flagged in the Stage~2 diagnostics) be added as a fifth specification?
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{2pt}
+
+\bibitem[Bollerslev(1986)]{bollerslev1986}
+Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity.
+\emph{Journal of Econometrics} 31(3), 307--327.
+
+\bibitem[Fernandes et al.(2014)]{fernandes2014}
+Fernandes, M., M.~C. Medeiros, and M.~Scharth (2014). Modeling and predicting the CBOE market
+volatility index. \emph{Journal of Banking \& Finance} 40, 1--10.
+
+\bibitem[Lamoureux and Lastrapes(1990)]{lamoureux1990}
+Lamoureux, C.~G. and W.~D. Lastrapes (1990). Persistence in variance, structural change, and
+the GARCH model. \emph{Journal of Business \& Economic Statistics} 8(2), 225--234.
+
+\bibitem[Liu et al.(2015)]{liu2015}
+Liu, Q., S.~Guo, and G.~Qiao (2015). VIX forecasting and variance risk premium: A new GARCH
+approach. \emph{North American Journal of Economics and Finance} 34, 314--322.
+
+\end{thebibliography}
+
+\clearpage
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig1_param_paths.png}
+\caption{Student-$t$ GARCH(1,1) parameters re-estimated daily on information up to $t$:
+rolling 2,500-day window (primary) and expanding window from 1990. Dashed: the single
+full-sample (2012--2026) estimate. Shaded: Stage 3 validation and test periods.}\label{fig:params}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig2_features_vs_vix.png}
+\caption{Top: the leakage-free one-day and 22-day features (rolling Student-$t$) against the
+VIX. Bottom: full-sample minus real-time one-day feature. The large negative values at the very
+start are an initialisation artefact of the full-sample fit, which has no pre-2012 history;
+they die out before the first Stage 3 sample.}\label{fig:features}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig3_horizon.png}
+\caption{Left: the two horizons through the COVID episode. Right: features against
+$\mathrm{VIX}_t$ on the training block, with the 45-degree line; points above the line are days
+on which VIX exceeded GARCH volatility.}\label{fig:horizon}
+\end{figure}
+
+\end{document}
