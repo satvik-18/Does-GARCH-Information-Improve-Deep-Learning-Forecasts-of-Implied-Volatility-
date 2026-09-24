@@ -1,0 +1,534 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{./}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+\bibliographystyle{chicago}
+
+\captionsetup[figure]{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{0.2em}
+\renewcommand{\arraystretch}{1.02}
+
+\title{\vspace{-1.4cm}\textbf{Stage 3: Baseline VIX Forecasting}\\[0.3em]
+\large Does GARCH Information Improve Forecasts of Implied Volatility?}
+\author{Satvik Sharma}
+\date{September 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.8em}
+
+\section{Objective}
+
+Stage 3 establishes how well the VIX can be forecast one day ahead using \emph{only its
+own past}. The GARCH conditional-volatility series constructed in Stage 2 is deliberately
+withheld: its incremental contribution is the object of Stage 4, and that contribution can
+only be measured against a clean own-history baseline. The question the stage must answer
+explicitly is whether an LSTM trained on past VIX alone can outperform the standard
+benchmarks.
+
+The short answer is that it cannot, and---more importantly---that at the one-day horizon
+none of the benchmarks can be separated from one another either. Persistence accounts for
+almost everything, and the remaining variation is not forecastable by any of the model
+classes considered.
+
+\section{Forecasting design}
+
+\paragraph{Target and features.} The target is $\mathrm{VIX}_{t+1}$ in levels, and the
+feature vector is the 21 lagged values
+\[
+\mathrm{VIX}_t,\quad \mathrm{VIX}_{t-1},\quad \dots,\quad \mathrm{VIX}_{t-20}.
+\]
+Sliding this window across the 3,680 matched trading days of the Stage 2 sample
+(3~January~2012 to 21~August~2026) yields $3{,}659$ supervised observations: 21 are lost at
+the start of the sample, 20 to the feature window and one to the forecast horizon. Features
+are ordered chronologically, so column~0 is the oldest day and column~20 is
+$\mathrm{VIX}_t$; this is the order a sequence model must read.
+
+\paragraph{Split.} The split is strictly chronological---training, then validation, then
+test, in a 70/15/15 proportion of the supervised observations. Random assignment would
+allow a model to interpolate between dates it has already seen and is the standard fatal
+error in this literature.
+
+\paragraph{Embargo.} Consecutive windows share 20 of their 21 observations, so a window
+starting immediately after a split boundary still contains data the previous block used. We
+therefore discard the first $L-1+H = 21$ observations of the validation and test blocks. The
+$L-1$ term clears the feature window; the $+H$ term clears the \emph{target} of the last
+training observation, which would otherwise reappear as the first element of the first
+validation window. The cost is 42 of 3,659 observations (1.1\%). Neither base paper
+embargoes---\citet{fernandes2014} use a rolling window and \citet{wen2024} contiguous
+two-year/one-year blocks---so this is a deliberate strengthening rather than a replication
+choice. The resulting blocks are given in Table~\ref{tab:split}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Chronological split after embargo. The one-month calendar gaps between blocks are
+the 21-observation embargo.}\label{tab:split}
+\begin{tabular}{lrll}
+\toprule
+Block & $N$ & First target date & Last target date \\
+\midrule
+Training   & 2,561 & 2012-02-02 & 2022-04-05 \\
+Validation & 528   & 2022-05-06 & 2024-06-12 \\
+Test       & 528   & 2024-07-16 & 2026-08-21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The test period.} The test block contains the April~2025 selloff, when the VIX
+closed at 52.33---its highest close since 2020---as well as the August~2024 spike. Test-period
+VIX ranges from 12.77 to 52.33 with a mean of 18.60, against a training mean of 17.26 and a
+training maximum of 82.69 (the COVID peak of 16~March~2020). Two consequences follow. The
+worst event in the sample lies in the \emph{training} block, so no model is asked to
+extrapolate beyond anything it has seen; and the test block is genuinely informative about
+behaviour under stress, rather than being a study of a calm market. The test mean running
+1.3 points above the training mean is a mild regime shift that slightly handicaps
+mean-reverting forecasts and the Campbell--Thompson benchmark.
+
+\paragraph{Scaling.} Scaling statistics are estimated on the training sample only
+($\mu = 17.2478$, $\sigma = 6.9004$), and the same transform is applied to features and
+target, since here they are the same variable observed at different times. A single global
+pair is used rather than \texttt{StandardScaler}'s per-column statistics: all 21 columns
+hold the same quantity differing only by a time shift, so 21 separate estimates would differ
+only by sampling noise, and dividing each lag position by a slightly different constant
+distorts the shape of every window---precisely what a sequence model reads. As a leakage
+check, the scaled test block has mean $+0.187$ and standard deviation $0.662$; were these
+$0$ and $1$, the scaler would have been refitted on test data.
+
+\paragraph{Reproducibility.} Every random process is seeded. All results below were
+produced with Python~3.11.15, PyTorch~2.14.0, NumPy~2.4.4, pandas~3.0.2,
+scikit-learn~1.8.0 and SciPy~1.17.1, on CPU. Seeding makes a run repeatable on a given
+PyTorch build, but identical random draws are not guaranteed across releases, so the LSTM
+figures are specific to the version recorded here; every other model in this report is
+deterministic and reproduces on any build. This matters more than it usually would, for
+the reason set out in Section~\ref{sec:seeds}: the spread across random seeds is large
+relative to the differences between models.
+
+\section{Models and estimation}
+
+\paragraph{Random walk.} $\hat{y}_{t+1|t} = \mathrm{VIX}_t$, with no estimated parameters.
+We use the driftless version. \citet{fernandes2014} estimate a recursive drift but note in
+their footnote~4 that excluding it ``entails only a negligible (mostly negative) impact in
+the forecasting performance''; and since the ADF test in Stage 2 rejects a unit root
+decisively ($-5.560$, $p = 1.5\times10^{-6}$), a drift term---which implies the index trends
+without bound---is the wrong object for a stationary series.
+
+That rejection creates a tension worth stating: the random walk is a \emph{provably
+misspecified} model of a series shown to be mean-reverting, and it is nonetheless very hard
+to beat at $h=1$. The resolution is one of timescale. In the mean-reverting form
+$\Delta\mathrm{VIX}_{t+1} = \kappa(\theta - \mathrm{VIX}_t) + \varepsilon_{t+1}$, the pull
+toward $\theta \approx 17.3$ is a fraction of a point per day while $\varepsilon$ has a
+standard deviation near 1.5 points. Over one day the signal is buried in the noise; it
+emerges only as the horizon lengthens, which is why \citet{fernandes2014} find the gaps
+between models widening at $h = 22$.
+
+\paragraph{Autoregression.} $\mathrm{VIX}_{t+1} = c + \sum_{j<p}\phi_j\mathrm{VIX}_{t-j} +
+u_{t+1}$, with $p$ selected on the validation block. The random walk is nested in the AR
+($\phi_0 = 1$, $c = 0$). The validation sweep selects $p=1$, giving $\phi = 0.9649$ and
+$c = 0.6060$. Two consistency checks follow: the implied long-run level $c/(1-\phi) = 17.285$
+reproduces the training mean of 17.259 to within 0.03, and the implied half-life of 19.4~days
+is close to the 15.9-day half-life estimated in Stage 2 from a GARCH fitted to \emph{S\&P~500
+returns}---a different series and a different model giving a similar answer about how long
+volatility shocks persist. Validation RMSE is flat across $p$ (1.1091 at $p=1$, 1.1103 at
+$p=2$, no improvement out to $p=21$), so the selected order should be read as an
+implementation detail rather than a finding.
+
+\paragraph{HAR.} $\mathrm{VIX}_{t+1} = \beta_0 + \beta_d\mathrm{VIX}_t +
+\beta_w\overline{\mathrm{VIX}}^{(5)}_t + \beta_m\overline{\mathrm{VIX}}^{(21)}_t + u_{t+1}$,
+following \citet{corsi2009}. Three parameters replace 21 free lag coefficients; averaging
+suppresses noise, so long-memory information is bought cheaply. We use a 21-day monthly term
+rather than Corsi's 22 because $L = 21$; since $252/12 = 21$ trading days, this is defensible
+on its own terms. Estimates are $\beta_d = 0.869$, $\beta_w = 0.106$, $\beta_m = -0.005$,
+$\beta_0 = 0.521$. The slopes sum to 0.970, consistent with the AR(1) $\phi$, and imply a
+long-run mean of 17.289---a third independent estimate agreeing with the other two. The
+monthly coefficient is indistinguishable from zero: the long-memory structure that makes HAR
+successful elsewhere contributes essentially nothing here at $h=1$.
+
+\paragraph{Ridge.} Fitted on scaled data with $\alpha$ selected on validation over a
+logarithmic grid, motivated by the near-singularity of $X^\top X$ (adjacent lag columns
+correlate above 0.95). Validation selects $\alpha = 10^{-4}$, the floor of the grid, at which
+the penalty is negligible and Ridge coincides with unregularised OLS on the same 21 lags---the
+two produce identical test statistics to four decimals, with coefficient sums of 0.9719.
+
+\paragraph{LSTM.} A single layer of 32 hidden units followed by a linear head, 4,513
+parameters, implemented in PyTorch~2.14 and trained on CPU. Input shape is
+$(\text{batch}, 21, 1)$; the feature dimension becomes 2 in Stage 4 when the GARCH series is
+added. Optimisation is Adam at $10^{-3}$ with gradient-norm clipping at 1.0 and mini-batches
+of 64. Regularisation is by early stopping on the validation block, restoring the weights of
+the best epoch. The model is deliberately \emph{not} refitted on training-plus-validation
+afterwards, since the validation block is what the stopping rule consumes; this also keeps
+the estimation sample fixed, which matters for the tests in Section~\ref{sec:dm}.
+
+Because weight initialisation and batch ordering are random, the LSTM is run over five seeds
+and reported as a distribution. Section~\ref{sec:seeds} explains why this is not optional.
+
+\section{Results}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Out-of-sample forecast performance, 528 test observations (16~July~2024 to
+21~August~2026). RMSE and MAE are in VIX points. $R^2_{OS}$ is benchmarked against the
+training-sample mean (Campbell--Thompson). The DM column reports the Diebold--Mariano
+statistic against the random walk under squared-error loss, with its $p$-value; a negative
+statistic favours the model. The LSTM row is the mean over five random seeds.}
+\label{tab:main}
+\begin{tabular}{lrrrl}
+\toprule
+Model & RMSE & MAE & $R^2_{OS}$ & DM vs.\ RW \\
+\midrule
+Random Walk & 2.1765 & 1.2579 & 0.7860 & benchmark \\
+AR(1)       & 2.1441 & 1.2324 & 0.7924 & $-1.35$ ($p = 0.178$) \\
+HAR         & 2.1374 & 1.2379 & 0.7937 & $-0.83$ ($p = 0.405$) \\
+Ridge       & 2.1696 & 1.2671 & 0.7874 & $-0.13$ ($p = 0.893$) \\
+LSTM        & 2.1837 & 1.2395 & 0.7846 & $+0.15$ ($p = 0.885$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two supporting figures are needed to read Table~\ref{tab:main} correctly. Individual LSTM
+seeds range from 2.1189 to 2.2744; the best single seed would place first in the table and
+the worst last, and neither is significantly different from the random walk. And a second
+definition of $R^2_{OS}$, benchmarked against the random walk rather than the training mean,
+compresses the entire table into the interval $[-0.007, +0.052]$. The training mean is a very
+weak comparator for a persistent series, and reporting only the first definition would
+materially overstate what has been achieved.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Extended results. OLS(21) is unregularised least squares on all 21 lags, included
+to isolate the effect of the Ridge penalty. Both $R^2_{OS}$ definitions are shown.}
+\label{tab:ext}
+\begin{tabular}{lrrrrr}
+\toprule
+Model & RMSE & MAE & $R^2_{OS}$ (train mean) & $R^2_{OS}$ (vs.\ RW) & DM $p$ vs.\ RW \\
+\midrule
+LSTM, best seed  & 2.1189 & 1.2226 & 0.7972 & $+0.0522$ & 0.362 \\
+HAR              & 2.1374 & 1.2379 & 0.7937 & $+0.0356$ & 0.405 \\
+AR(1)            & 2.1441 & 1.2324 & 0.7924 & $+0.0295$ & 0.178 \\
+Ridge            & 2.1696 & 1.2671 & 0.7874 & $+0.0063$ & 0.893 \\
+OLS(21)          & 2.1696 & 1.2671 & 0.7874 & $+0.0063$ & 0.893 \\
+Random Walk      & 2.1765 & 1.2579 & 0.7860 & $0$       & --- \\
+LSTM, mean of 5  & 2.1837 & 1.2395 & 0.7846 & $-0.0066$ & 0.885 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Why Ridge underperforms.} Ridge trailing a one-lag AR inverts the ranking of
+\citet{wen2024} and was investigated rather than reported as-is. Two candidate explanations
+were tested and rejected. If the penalty were suppressing persistence, the Ridge coefficient
+sum would fall materially below the OLS one and forecasts would be biased low; the sums are
+0.9710 and 0.9719 and the mean errors agree to three decimals. And since the L2 penalty is
+not invariant to reparameterisation, the same 21 numbers were re-expressed as a level plus 20
+daily changes---an exact invertible transform, verified by confirming OLS predictions are
+unchanged---in which basis ``all change coefficients zero'' \emph{is} the random walk;
+validation again selected the grid floor and the test RMSE was unchanged.
+
+The explanation that survives is structural. Sorted by number of inputs, every model with one
+to three features beats every model with 21. L2 shrinks all coefficients but sets none to
+zero, so no value of $\alpha$ can discard lags 2--21 while leaving the lag-1 coefficient---which
+carries nearly all the signal---intact. An AR(1) is not reachable from within the Ridge family
+at any penalty strength: the estimator is not misapplied, the hypothesis class simply does not
+contain the model that wins. This delimits rather than contradicts \citet{wen2024}, whose
+target is an option-implied volatility surface with many genuinely informative correlated
+predictors across moneyness and maturity, where shrinking-and-keeping beats discarding.
+
+\paragraph{Performance by regime.} Splitting the test block at $\mathrm{VIX} > 25$ gives 38
+stress days and 490 calm ones. Every model is roughly four and a half times less accurate on
+the former (e.g.\ HAR: 1.385 calm against 6.225 under stress), and the ordering is essentially
+unchanged between regimes---the spikes are hard for all of them in the same way, and no model,
+the LSTM included, shows the state-dependent advantage one might have hoped for. This also
+explains the RMSE/MAE ratio of about 1.73, against roughly 1.25 for Gaussian errors: 7\% of
+days carry most of the squared error, which is why both loss functions are reported and why
+they can rank models differently.
+
+\section{Seed variability}\label{sec:seeds}
+
+\begin{table}[!htb]
+\centering\small
+\caption{LSTM across five random seeds. Only the initialisation and batch ordering differ.}
+\label{tab:seeds}
+\begin{tabular}{rrrr}
+\toprule
+Seed & Stopping epoch & Validation RMSE & Test RMSE \\
+\midrule
+0 & 51 & 1.1058 & 2.1527 \\
+1 & 70 & 1.1020 & 2.2205 \\
+2 & 50 & 1.1034 & 2.1189 \\
+3 & 71 & 1.1002 & 2.2334 \\
+4 & 71 & 1.1025 & 2.2744 \\
+\midrule
+\multicolumn{2}{l}{Mean (s.d.)} & 1.1028 (0.0020) & 2.2000 (0.0630) \\
+\multicolumn{2}{l}{Spread} & 0.0055 & 0.1554 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The test-RMSE spread across seeds, 0.1554, is four times the entire spread between the linear
+benchmarks (0.039). Reporting a single LSTM run would therefore describe a draw from a random
+number generator rather than a property of the model.
+
+More consequentially, validation and test performance are \emph{negatively} rank-correlated
+across seeds (Spearman $\rho = -0.60$; Figure~\ref{fig:seeds}). Every seed achieves a
+validation RMSE better than any linear benchmark, and the seed that looks best on validation
+is among the worst on test. Validation spreads the seeds 28 times less than the test does. The
+interpretation is that whatever the LSTM learns beyond persistence is fitted to the regime of
+the validation window---the comparatively calm May~2022 to June~2024 period---and does not
+survive a volatility event. Early stopping selects on exactly that block, so the selection
+criterion is itself uninformative about the quantity of interest.
+
+This is reported in place of a hyperparameter grid rather than alongside one. If validation
+performance does not rank candidate models in the right order, searching for the best
+validation score does not reliably select better test models, and a tuning table would lend
+spurious credibility to the procedure.
+
+\section{Diebold--Mariano tests}\label{sec:dm}
+
+For two models' error series on the same days, the loss differential
+$d_t = L(e_{1t}) - L(e_{2t})$ is formed and $H_0:\ \mathbb{E}[d_t] = 0$ is tested
+\citep{diebold1995}. The long-run variance is estimated Newey--West with Bartlett weights,
+since forecast errors cluster in volatile periods, and the statistic carries the small-sample
+correction of \citet{harvey1997} and is referred to a $t_{T-1}$ distribution.
+
+\paragraph{On nesting.} Standard DM asymptotics assume non-nested models, and most comparisons
+here are nested: the random walk is an AR(1) with $\phi=1$, and the AR sits inside HAR's span.
+Under nesting the loss differential degenerates under the null and the limiting distribution is
+non-standard \citep{clark2007}. The protocol used here avoids the problem. Parameters are
+estimated once on a fixed training sample and the forecasts are then held fixed, so what is
+compared is forecasting \emph{methods} rather than models---the framework of
+\citet{giacomini2006}, under which the standard distribution applies. The decision not to
+refit on training-plus-validation, taken so that the LSTM's early stopping would not make it
+incomparable, is what makes this valid.
+
+\paragraph{Results.} Under squared-error loss, no model is significantly different from the
+random walk (Table~\ref{tab:main}), and the full pairwise matrix contains no significant
+difference between any pair of models, the smallest $p$-value being 0.110. Under
+\emph{absolute}-error loss, however, the AR(1) does beat the random walk:
+$\mathrm{DM} = -3.65$, $p = 0.0003$. The best LSTM seed is marginal ($p = 0.057$) and HAR is
+not significant ($p = 0.113$).
+
+The disagreement between the two loss functions is informative rather than awkward. Squared
+loss is dominated by the 38 stress days on which all models fail together; absolute loss
+registers the small, consistent edge that mean reversion provides on the other 490. The honest
+summary is that the AR(1) reliably beats the random walk by a small margin on typical days, and
+that no model improves on it where the errors actually are.
+
+\paragraph{Calibrating the test.} Two runs of the \emph{same architecture on the same data},
+differing only in random initialisation (seeds 2 and 4), give $\mathrm{DM} = 1.911$,
+$p = 0.0566$---a smaller $p$-value than any model-versus-model comparison in the matrix. The
+distance between two draws of the LSTM exceeds the distance between any two distinct models
+considered here.
+
+\section{Robustness}
+
+\paragraph{Lookback length.} Rebuilding the entire pipeline at $L = 5$ and $L = 10$ (each with
+its own embargo, scaler and hyperparameter selection) gives the figures in
+Table~\ref{tab:look}. Shorter windows are not worse; the best figure in the exercise is 2.0998
+at $L=5$. The comparison is \emph{not paired}, however: a longer window consumes more
+observations at the start of the sample and carries a larger embargo, so the test blocks differ
+in length and start date, and part of the apparent gain is a different test period. What can be
+concluded within each row is that the ranking is stable and the spreads are small, and that the
+LSTM is neither reliably ahead nor reliably behind at any lookback. Taken with the flat AR
+sweep, the evidence is that information beyond the most recent few days is not being used
+because there is little there to use.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Test RMSE by lookback length. Test-block sizes differ, so rows are comparable in
+magnitude but not observation by observation. The LSTM column is the mean over three seeds,
+with its range.}\label{tab:look}
+\begin{tabular}{rrrrrrl}
+\toprule
+$L$ & $N_{\text{test}}$ & AR $p$ & RW & AR & HAR & Ridge \quad LSTM (range) \\
+\midrule
+5  & 547 & 2  & 2.1395 & 2.0998 & 2.0998 & 2.1059 \quad 2.1205 (2.1176--2.1239) \\
+10 & 541 & 10 & 2.1507 & 2.1395 & 2.1120 & 2.1395 \quad 2.1151 (2.1119--2.1186) \\
+21 & 528 & 1  & 2.1765 & 2.1441 & 2.1374 & 2.1696 \quad 2.1640 (2.1189--2.2205) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Levels versus logs.} \citet{fernandes2014} model $\log(\mathrm{VIX})$, which is
+better behaved for a right-skewed, positively bounded series (Stage 2: skew $+2.86$, kurtosis
+18.9). Refitting the linear benchmarks on logs and transforming back gives RMSEs of 2.1765
+(RW), 2.1207 (AR), 2.1176 (HAR) and 2.1219 (Ridge). Every model improves and the ranking is
+preserved, which supports their choice of dependent variable. Levels are retained for the
+headline table so that RMSE is reported in index points; the retransformation bias from
+$\exp(\widehat{\log y})$ predicting a conditional median is not corrected, since only the
+ranking is at issue.
+
+\paragraph{Purged forward-chaining cross-validation.} Every hyperparameter above is selected
+against a single validation block covering one regime, which Section~\ref{sec:seeds} shows to
+be the weakest link in the design. Ordinary $K$-fold is inadmissible on a time series, but its
+time-series analogue---forward chaining, in which each fold trains on everything up to a cut
+point and validates on the block immediately after---is not. Applying it to the design block
+only (the first 85\% of observations, so the test block is never touched by selection), with
+the same 21-observation purge at every fold boundary, gives five folds whose validation windows
+span 2016--2024 and therefore include the 2018 volatility shock, COVID and the 2022 drawdown.
+
+The selected hyperparameters change, and the Ridge case is dramatic: the single calm validation
+block drives $\alpha$ to the grid floor ($10^{-4}$, no regularisation at all), whereas five
+folds select $\alpha = 21.5$. The AR order moves from $p=1$ to $p=2$. Out-of-sample the effect
+is small but consistently favourable---AR improves by 0.0077 and Ridge by 0.0082 RMSE
+points---and Ridge at $\alpha = 21.5$ (2.1614) still trails HAR, exactly as the structural
+argument predicts.
+
+For the LSTM, recording the best epoch in each fold, taking the median (39) and then training
+on the whole design block for that fixed number of epochs removes early stopping entirely. The
+result is instructive: the mean is essentially unchanged (2.2023 against 2.2000) and the spread
+narrows only slightly (0.1368 against 0.1554). Removing the single-block stopping rule does not
+fix the variability, which locates it in the random weight initialisation, where no improvement
+to the validation scheme can reach it.
+
+Note that the cross-validated RMSEs ($\approx 1.70$) are much larger than the single-split
+validation RMSEs ($\approx 1.11$) and are not comparable to them, since the folds include 2018
+and 2020 while the single validation block covers only calm markets. That gap is itself a
+measure of how unrepresentative the original validation block was.
+
+\section{Conclusions}
+
+\textbf{Can an LSTM using only past VIX values outperform the standard benchmarks? On this
+evidence, no---not in any sense that survives being asked carefully.}
+
+\begin{enumerate}\itemsep2pt
+\item Under squared-error loss, no model is statistically distinguishable from a random walk.
+The spread from best to worst benchmark is 1.8\% of RMSE and the smallest pairwise DM
+$p$-value is 0.110.
+\item Under absolute-error loss the AR(1) does beat the random walk ($p = 0.0003$), and the
+best LSTM seed is marginal ($p = 0.057$). The disagreement between losses is informative:
+squared loss is dominated by 38 spike days on which all models fail together.
+\item The LSTM's rank is determined by its random seed. The best of five seeds posts the
+lowest RMSE in the table; the mean of five posts the highest, behind the random walk. A DM
+test between two seeds of the same architecture returns a smaller $p$-value than any
+comparison between distinct models.
+\item Validation performance is negatively rank-correlated with test performance for the LSTM
+($\rho = -0.60$), so hyperparameter search on this validation block would not reliably select
+better models.
+\item Ridge underperforms a one-lag AR, inverting \citet{wen2024}, for an identified reason:
+L2 cannot perform feature selection, so an AR(1) is unreachable within the Ridge family.
+\item Three independent estimates of the long-run VIX level agree---17.285 (AR), 17.289 (HAR),
+17.259 (training mean)---and the AR half-life of 19.4 days is consistent with the 15.9 days
+estimated from the Stage 2 GARCH on S\&P~500 returns.
+\end{enumerate}
+
+These results reproduce, on 2012--2026 data and with a different estimation design, the central
+finding of \citet{fernandes2014}: at short horizons the VIX's own persistence is ``almost the
+only feature that matters'', and additional structure---long memory, regularisation,
+nonlinearity---earns little or nothing. Their macro-finance controls become valuable only as
+the horizon approaches 22 days.
+
+\paragraph{Implication for Stage 4.} The baseline is essentially saturated by trivial models,
+which sharpens rather than weakens the project's central question. Because no additional
+\emph{structure} helps, any improvement observed in Stage 4 can be attributed to the additional
+\emph{information} carried by the GARCH conditional volatility rather than to model capacity.
+Four carry-overs follow: report $R^2_{OS}$ against the random walk rather than the training
+mean; report both squared and absolute loss, since they rank models differently; report any
+LSTM result as a distribution over seeds, with an improvement credible only if it exceeds the
+0.155 seed spread and survives a DM test; and consider extending to $h = 5, 10, 22$, where both
+the theory and the base paper predict that differences between models become detectable and
+where a mechanically backward-looking GARCH signal may help more.
+
+\paragraph{Limitations.} All out-of-sample figures come from one 528-day window, and
+conclusions about stress behaviour rest on 38 observations. Only $h=1$ is examined---the
+horizon at which the literature predicts the least separation---so the null result should not
+be extrapolated. The information set is univariate by design; \citet{fernandes2014} augment HAR
+with S\&P~500 returns and volume, oil futures returns, the USD index, the credit spread, the
+term spread and the Fed Funds deviation, and find they add little at $h=1$ but matter by
+$h=22$. One LSTM architecture is examined, for the reason given in Section~\ref{sec:seeds}. The
+lookback comparison is unpaired, and the log retransformation bias is uncorrected.
+
+\paragraph{Open questions.} First, which $R^2_{OS}$ benchmark should be primary---the
+training-sample mean or the random walk? Both are reported; they support very different-sounding
+descriptions of the same result. Second, fixed split versus rolling window: this stage uses a
+fixed estimation sample, which is what makes the Giacomini--White justification for the DM tests
+apply, whereas both base papers use rolling windows; the purged forward-chaining scheme is
+offered as a middle path that preserves the argument. Third, Gaussian versus Student-$t$ GARCH
+for Stage 4, carried over from Stage 2, where BIC and the tail diagnostics favoured the
+Student-$t$.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{2pt}
+
+\bibitem[Campbell and Thompson(2008)]{campbell2008}
+Campbell, J.~Y. and S.~B. Thompson (2008). Predicting excess stock returns out of sample: Can
+anything beat the historical average? \emph{Review of Financial Studies} 21(4), 1509--1531.
+
+\bibitem[Clark and West(2007)]{clark2007}
+Clark, T.~E. and K.~D. West (2007). Approximately normal tests for equal predictive accuracy in
+nested models. \emph{Journal of Econometrics} 138(1), 291--311.
+
+\bibitem[Corsi(2009)]{corsi2009}
+Corsi, F. (2009). A simple approximate long-memory model of realized volatility. \emph{Journal
+of Financial Econometrics} 7(2), 174--196.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Diebold, F.~X. and R.~S. Mariano (1995). Comparing predictive accuracy. \emph{Journal of
+Business \& Economic Statistics} 13(3), 253--263.
+
+\bibitem[Fernandes et al.(2014)]{fernandes2014}
+Fernandes, M., M.~C. Medeiros, and M.~Scharth (2014). Modeling and predicting the CBOE market
+volatility index. \emph{Journal of Banking \& Finance} 40, 1--10.
+
+\bibitem[Giacomini and White(2006)]{giacomini2006}
+Giacomini, R. and H.~White (2006). Tests of conditional predictive ability.
+\emph{Econometrica} 74(6), 1545--1578.
+
+\bibitem[Harvey et al.(1997)]{harvey1997}
+Harvey, D., S.~Leybourne, and P.~Newbold (1997). Testing the equality of prediction mean
+squared errors. \emph{International Journal of Forecasting} 13(2), 281--291.
+
+\bibitem[Hochreiter and Schmidhuber(1997)]{hochreiter1997}
+Hochreiter, S. and J.~Schmidhuber (1997). Long short-term memory. \emph{Neural Computation}
+9(8), 1735--1780.
+
+\bibitem[Liu et al.(2015)]{liu2015}
+Liu, Q., S.~Guo, and G.~Qiao (2015). VIX forecasting and variance risk premium: A new GARCH
+approach. \emph{North American Journal of Economics and Finance} 34, 314--322.
+
+\bibitem[Wen et al.(2024)]{wen2024}
+Wen, D., J.~Zhai, Y.~Wang, and X.~Cao (2024). Forecasting implied volatility with machine
+learning. \emph{International Review of Financial Analysis} 95, 103406.
+
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section*{Figures}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig1_forecasts.png}
+\caption{Out-of-sample forecasts over the test period. The forecast lines are visually almost
+indistinguishable from the realised series, but that is what a one-day-ahead forecast of a
+series with lag-1 autocorrelation of 0.961 must look like for \emph{any} model, including one
+that repeats yesterday's value; the visible agreement is a lagged copy, not skill. What is
+visible on close inspection is the failure mode all models share---at each spike the forecast
+peaks a day late and undershoots the top.}\label{fig:forecasts}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig2_cumulative.png}
+\caption{Cumulative squared-error advantage over the random walk, following Figure~5 of
+\citet{fernandes2014}. A genuinely better model produces a steadily rising line; a model whose
+edge comes from a handful of days produces flat stretches punctuated by steps. All three lines
+are of the second kind, moving almost entirely at the August~2024 spike and the April~2025
+selloff. At each, a sharp loss on the spike day itself is followed by a larger gain as the index
+mean-reverts and the random walk is left stranded at the elevated level: the entire measured
+advantage is an advantage at \emph{reverting after} a spike, not at anticipating
+one.}\label{fig:cumulative}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{fig3_seeds.png}
+\caption{LSTM validation against test RMSE over five random seeds, with HAR's test RMSE marked.
+Validation performance is negatively rank-correlated with test performance
+(Spearman $\rho = -0.60$): the run that looks best on validation is among the worst on test.
+Every seed beats every linear benchmark on validation; the spread on validation is 0.0055
+against 0.1554 on test.}\label{fig:seeds}
+\end{figure}
+
+\end{document}
