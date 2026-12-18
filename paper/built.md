@@ -363,6 +363,18 @@ This evidence rests on few observations. Only 38 forecast origins in the test sa
 
 The conclusions are not sensitive to the remaining design choices. With VIX and GARCH windows of 5, 10, 20 or 21 days, none of the 48 Ridge comparisons across families and horizons is significant (smallest $p = 0.145$), and for the LSTM the symmetric GARCH input makes one-day forecasts less accurate at every window length. Across rolling and expanding estimation windows and Gaussian and Student-*t* innovations, 28 of the 48 Ridge variants with GARCH lags have a lower RMSE than Ridge and 20 a higher one; none is significant at the 5% level under the DM or CW test, and all 12 variants at 22 days are less accurate. Using the one-day, horizon-matched or 22-day measure changes the test RMSE by no more than 0.02 points in any case.
 
+### 5.2.5 Log-VIX specification
+
+Fernandes et al. (2014) model the logarithm of the VIX. To check whether our incremental-information result for the linear forecasting models depends on using levels, we repeat the HAR and Ridge comparisons with both the forecast target and lagged VIX inputs expressed in natural logarithms. The GARCH covariates remain in their original annualised volatility units and are matched to each horizon. The sample splits, embargo, training-sample scaling, GARCH specifications and input windows are unchanged. For Ridge, the penalty is selected on validation RMSE in VIX points after exponentiation. We evaluate two retransformation rules in VIX points: direct exponentiation and a residual-smearing adjustment, which multiplies the exponentiated forecast by the mean of the exponentiated log forecast errors in the validation sample, estimated separately for each model and horizon. The test observations are not used for this adjustment.
+
+Table A5 reports the resulting 36 paired comparisons across the four horizons and three GARCH families for each retransformation rule. The largest RMSE reductions are 1.19% with direct exponentiation and 1.20% with smearing; none of the 36 comparisons rejects equal predictive accuracy under squared-error loss at the 5% level for either rule. No comparison is significant under absolute-error loss with direct exponentiation. With smearing, Ridge with 21 GJR-GARCH values at the one-day horizon yields a nominal 1.12% reduction in MAE ($p = 0.046$), but the squared-error comparison is not significant ($p = 0.251$) and the absolute-error result is not significant without smearing. The finding of little robust incremental information from GARCH is therefore unchanged for HAR and Ridge. The LSTM is not re-estimated under the log-VIX specification, so this sensitivity check does not establish the same result for the neural network.
+
+### 5.2.6 No-embargo sensitivity
+
+The main design discards the first $20+h$ validation and test observations to prevent overlapping input windows and targets across the preceding sample boundary. As a sensitivity check we retain these observations, leaving the chronological 70/15/15 cutoffs, training block, training-only scaling, forecast horizons and GARCH specifications unchanged. Ridge penalties are selected on the expanded validation sample. We evaluate HAR and Ridge on the resulting full test blocks (549, 549, 548 and 546 observations for horizons 1, 5, 10 and 22), and separately restrict the forecasts to the dates used in the main test sample without refitting. The no-embargo design can place early validation or test forecast origins before the last target date of the preceding block for $h>1$; it is not our primary leakage-free forecasting design.
+
+Table A6 reports 36 comparisons on the full no-embargo test samples. The largest RMSE reduction is 1.35%, and the only significant gain under squared-error loss at the 5% level occurs for ten-day Ridge with the current EGARCH measure (RMSE reduction 0.97%, $p = 0.020$; absolute-error $p = 0.049$). However, when the VIX-only Ridge is re-estimated with the penalty selected by this augmented model, its RMSE is 4.4861, slightly lower than the augmented model's 4.4873, and the difference is not significant ($p = 0.898$ under squared-error loss). Restricting the no-embargo forecasts to the original test dates yields the same interpretation: the largest RMSE gain is 1.36%, the ten-day EGARCH comparison is again the only nominally significant squared-error gain and the matched-penalty comparison is not significant ($p = 0.869$). No Ridge specification significantly improves squared-error accuracy over its matched-penalty VIX-only counterpart in either evaluation. These results do not indicate reliable incremental information from GARCH in the linear models. This check is restricted to HAR and Ridge; the original embargo-based results remain the main specification for all models.
+
 ## 5.3 Discussion
 
 *Why past VIX is difficult to beat.* The VIX is derived from option prices and is forward-looking. It reflects the information that option-market participants use when they price index volatility, which includes the recent behaviour of returns as well as scheduled events and other information that a filter of past returns cannot contain. It is also highly persistent, so its recent history already carries most of what is predictable about its near-term path. The baseline results confirm this for our sample, in line with Fernandes et al. (2014) and Wen et al. (2024): a HAR model with three slope coefficients is the most accurate model at every horizon.
@@ -383,7 +395,7 @@ The specification of the GARCH model matters in one specific way. Symmetric GARC
 
 The practical implication is that a forecaster of the VIX loses little by relying on a simple HAR model of the index's own history. Adding return-based GARCH measures increases complexity without a reliable gain in accuracy, and if such measures are supplied to a flexible machine-learning model they should come from an asymmetric specification. In economic terms, the VIX appears to incorporate the volatility information in past index returns efficiently.
 
-Two limitations should be noted. The neural-network results rest on a single test period, 2024–2026, in which the high-volatility days come mainly from two episodes, and on one small architecture; the longer recursive evaluation covers only the linear models. The GARCH measures also use daily returns only. Future research could examine realised-volatility measures based on intraday data, which carry more precise information about current volatility, and could test whether the result holds for other implied volatility indices and for forecasts of the direction or distribution of the VIX as well as its level.
+Two limitations should be noted. The neural-network results rest on a single test period, 2024–2026, in which the high-volatility days come mainly from two episodes, and on one small architecture; the longer recursive evaluation covers only the linear models. The log-VIX and no-embargo sensitivity analyses are restricted to the linear models. The GARCH measures also use daily returns only. Future research could examine realised-volatility measures based on intraday data, which carry more precise information about current volatility, and could test whether the result holds for other implied volatility indices and for forecasts of the direction or distribution of the VIX as well as its level.
 
 # References
 
@@ -668,5 +680,76 @@ This appendix reports results that support the robustness analysis in Section 5.
 
 ::: {custom-style="Table Note"}
 *Notes:* Entries are percentage changes in RMSE relative to the model with past VIX only, with Diebold–Mariano *p*-values in parentheses. “Same-penalty Ridge” is the VIX-only Ridge re-estimated with the penalty selected by the GARCH-augmented model. \* *p* < 0.05.
+:::
+
+
+::: {custom-style="Table Caption"}
+**Table A5.** Log-VIX robustness: incremental GARCH information in the linear forecasting models
+:::
+
+::: {custom-style="Panel"}
+*Panel A. Direct exponentiation*
+:::
+
+| h | Model | GARCH input | Past log-VIX: RMSE | GARCH: Δ% (p) | GJR-GARCH: Δ% (p) | EGARCH: Δ% (p) |
+|---:|:---|:---|---:|---:|---:|---:|
+| 1 | HAR | Current | 2.1176 | −0.01 (0.839) | +0.01 (0.655) | +0.03 (0.630) |
+|  | Ridge | Current | 2.1219 | −0.02 (0.662) | −0.02 (0.888) | −0.03 (0.914) |
+|  | Ridge | 21 lags | 2.1219 | −1.14 (0.269) | −1.19 (0.250) | −0.82 (0.382) |
+| 5 | HAR | Current | 3.8118 | +0.03 (0.176) | −0.02 (0.554) | 0.00 (0.975) |
+|  | Ridge | Current | 3.8117 | −0.04 (0.128) | −0.07 (0.408) | −0.06 (0.749) |
+|  | Ridge | 21 lags | 3.8117 | +0.01 (0.976) | −0.38 (0.270) | −0.42 (0.374) |
+| 10 | HAR | Current | 4.4585 | −0.07 (0.213) | −0.09 (0.563) | −0.03 (0.936) |
+|  | Ridge | Current | 4.4581 | −0.14 (0.137) | −0.19 (0.316) | −0.18 (0.616) |
+|  | Ridge | 21 lags | 4.4581 | +0.29 (0.589) | −0.17 (0.669) | −0.38 (0.484) |
+| 22 | HAR | Current | 4.6335 | −0.54 (0.383) | −0.31 (0.583) | +0.35 (0.703) |
+|  | Ridge | Current | 4.6678 | −0.50 (0.317) | −0.39 (0.437) | −0.07 (0.920) |
+|  | Ridge | 21 lags | 4.6678 | +1.45 (0.272) | +0.70 (0.340) | +1.02 (0.469) |
+
+::: {custom-style="Panel"}
+*Panel B. Validation-residual smearing adjustment*
+:::
+
+| h | Model | GARCH input | Past log-VIX: RMSE | GARCH: Δ% (p) | GJR-GARCH: Δ% (p) | EGARCH: Δ% (p) |
+|---:|:---|:---|---:|---:|---:|---:|
+| 1 | HAR | Current | 2.1173 | −0.01 (0.825) | +0.01 (0.647) | +0.04 (0.588) |
+|  | Ridge | Current | 2.1216 | −0.02 (0.644) | −0.02 (0.883) | −0.03 (0.907) |
+|  | Ridge | 21 lags | 2.1216 | −1.15 (0.271) | −1.20 (0.251) | −0.83 (0.381) |
+| 5 | HAR | Current | 3.8082 | +0.03 (0.217) | −0.01 (0.662) | +0.01 (0.963) |
+|  | Ridge | Current | 3.8079 | −0.04 (0.160) | −0.06 (0.495) | −0.05 (0.803) |
+|  | Ridge | 21 lags | 3.8079 | +0.03 (0.944) | −0.37 (0.327) | −0.40 (0.390) |
+| 10 | HAR | Current | 4.4486 | −0.06 (0.266) | −0.06 (0.693) | 0.00 (1.000) |
+|  | Ridge | Current | 4.4482 | −0.14 (0.175) | −0.16 (0.406) | −0.15 (0.677) |
+|  | Ridge | 21 lags | 4.4482 | +0.33 (0.570) | −0.11 (0.806) | −0.33 (0.558) |
+| 22 | HAR | Current | 4.6109 | −0.51 (0.441) | −0.21 (0.713) | +0.37 (0.704) |
+|  | Ridge | Current | 4.6478 | −0.49 (0.358) | −0.33 (0.521) | −0.11 (0.888) |
+|  | Ridge | 21 lags | 4.6478 | +1.60 (0.247) | +0.94 (0.222) | +1.12 (0.466) |
+
+::: {custom-style="Table Note"}
+*Notes:* Entries report test RMSE in VIX points for the past-log-VIX benchmark and percentage changes in RMSE (two-sided Diebold–Mariano *p*-values under squared-error loss in parentheses) after adding the indicated horizon-matched GARCH measure. “Current” uses its current value; “21 lags” uses its 21 most recent values. Both lagged VIX and the forecasting target are in logs; GARCH volatility inputs remain in annualised volatility units. Sample splits, embargo and forecast horizons match the main design. Panel A exponentiates the log forecast; Panel B multiplies it by the model-specific mean exponentiated log residual estimated on the validation sample. No squared-error comparison is significant at 5% in either panel. For absolute-error loss, the only nominal 5% improvement occurs in Panel B for one-day Ridge with 21 GJR-GARCH values (MAE change −1.12%, *p* = 0.046; squared-error *p* = 0.251). Full RMSE, MAE and DM statistics are provided in the replication CSV. LSTM models are not re-estimated for this check. \* *p* < 0.05, † *p* < 0.10.
+:::
+
+
+::: {custom-style="Table Caption"}
+**Table A6.** No-embargo sensitivity: incremental GARCH information in the linear forecasting models
+:::
+
+| h | Model | GARCH input | Past VIX: RMSE | GARCH: Δ% (p) | GJR-GARCH: Δ% (p) | EGARCH: Δ% (p) |
+|---:|:---|:---|---:|---:|---:|---:|
+| 1 | HAR | Current | 2.0975 | −0.03 (0.687) | +0.12 (0.196) | +0.12 (0.185) |
+|  | Ridge | Current | 2.1282 | −0.06 (0.551) | −0.17 (0.610) | −0.17 (0.599) |
+|  | Ridge | 21 lags | 2.1282 | −0.84 (0.512) | −1.35 (0.291) | −0.84 (0.494) |
+| 5 | HAR | Current | 3.8440 | −0.03 (0.733) | +0.20 (0.418) | +0.33 (0.339) |
+|  | Ridge | Current | 3.8699 | −0.03 (0.325) | −0.24 (0.362) | −0.54 (0.337) |
+|  | Ridge | 21 lags | 3.8699 | −0.06 (0.935) | −0.98 (0.357) | −0.75 (0.539) |
+| 10 | HAR | Current | 4.4827 | −0.15 (0.631) | +0.36 (0.539) | +0.52 (0.467) |
+|  | Ridge | Current | 4.5312 | −0.21 (0.322) | −0.19 (0.656) | −0.97 (0.020)* |
+|  | Ridge | 21 lags | 4.5312 | +0.22 (0.830) | −0.54 (0.428) | −0.18 (0.843) |
+| 22 | HAR | Current | 4.6958 | −0.31 (0.847) | +0.70 (0.586) | +1.49 (0.298) |
+|  | Ridge | Current | 4.7584 | −0.77 (0.591) | −0.65 (0.421) | −0.95 (0.267) |
+|  | Ridge | 21 lags | 4.7584 | +1.80 (0.259) | +2.09 (0.204) | +2.94 (0.162) |
+
+::: {custom-style="Table Note"}
+*Notes:* Full no-embargo test blocks contain 549, 549, 548 and 546 observations at horizons 1, 5, 10 and 22, respectively. Entries report the VIX-only RMSE in VIX points and the percentage change in RMSE with each horizon-matched GARCH measure; two-sided squared-error Diebold–Mariano *p*-values are in parentheses. The 70/15/15 chronological cutoffs, training sample and training-only scaling are unchanged; the first 20 + *h* observations of the validation and test blocks are retained rather than discarded. At multi-day horizons this can allow early forecast origins to precede the preceding block’s last target date; the embargo-based design remains the main specification. For the ten-day Ridge with current EGARCH, the nominal RMSE gain (−0.97%, *p* = 0.020) is not significant against a VIX-only Ridge with the augmented penalty (*p* = 0.898). Matched-date results and absolute-loss and same-penalty comparisons are supplied in the replication CSV. LSTM models are not re-estimated. \* *p* < 0.05, † *p* < 0.10.
 :::
 

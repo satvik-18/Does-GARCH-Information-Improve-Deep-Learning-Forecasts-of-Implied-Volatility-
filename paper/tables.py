@@ -134,6 +134,39 @@ for _,r in p.iterrows():
     rows.append([int(r.h) if r['GARCH input']=='GARCH' else '',r['GARCH input'],f"{num(r['Ridge+G_t %'],2,True)} ({pfmt(r['Ridge+G_t p'])}){star(r['Ridge+G_t p'])}",pfmt(r['p vs same-alpha']),f"{num(q['%'],2,True)} ({pfmt(q.p)}){star(q.p)}",
       f"{num(r['LSTM+G_t %'],1,True)} ({pfmt(r['LSTM+G_t p'])}){star(r['LSTM+G_t p'])}",f"{int(r['seeds worse (test)'])}/10",f"{int(r['DM sig. better'])} / {int(r['DM sig. worse'])}"])
 T['a4']=md(['h','Measure','Ridge + GARCHVOL~t,h~: Δ% (p), test','p vs. same-penalty Ridge','Ridge + GARCHVOL~t,h~: Δ% (p), 2017–2026','LSTM + GARCHVOL~t,h~: Δ% (p), test','Seeds worse','Per-seed DM: better / worse'],rows,['r','l','r','r','r','r','r','r'])
+# ---- A5 log-VIX robustness: verified linear comparisons, all three families
+# Deliberately read only the linear-only run so the manuscript scope is explicit.
+logv = pd.read_csv(R+'stage6/results/log_vix/h1-5-10-22_garch-gjr-egarch_linear/stage6_8_log_vix_comparisons.csv')
+assert len(logv) == 72 and not logv.duplicated(['h','model','family','input','retransform']).any()
+assert set(logv['model']) == {'HAR','Ridge'} and set(logv['family']) == {'GARCH','GJR','EGARCH'}
+assert set(logv['h']) == {1,5,10,22} and set(logv['retransform']) == {'exp','smearing'}
+assert (logv['n_seeds'] == 0).all()
+assert logv[['baseline_rmse','augmented_rmse','delta_rmse_pct','p_squared','p_absolute']].notna().all().all()
+assert np.allclose(logv['delta_rmse_pct'], 100*(logv['augmented_rmse']/logv['baseline_rmse']-1))
+for method, key in [('exp','a5a'),('smearing','a5b')]:
+    rows=[]
+    for H in [1,5,10,22]:
+        for m, inp in [('HAR','current'),('Ridge','current'),('Ridge','21_lags')]:
+            d=logv[(logv.h==H)&(logv.model==m)&(logv['input']==inp)&(logv.retransform==method)].set_index('family')
+            assert len(d)==3 and np.allclose(d.baseline_rmse, d.baseline_rmse.iloc[0])
+            cells=[f"{'0.00' if abs(d.loc[k,'delta_rmse_pct'])<0.005 else num(d.loc[k,'delta_rmse_pct'],2,True)} ({pfmt(d.loc[k,'p_squared'])}){star(d.loc[k,'p_squared'])}" for k in ['GARCH','GJR','EGARCH']]
+            rows.append([H if m=='HAR' else '',m,'Current' if inp=='current' else '21 lags',num(d.baseline_rmse.iloc[0],4),*cells])
+    T[key]=md(['h','Model','GARCH input','Past log-VIX: RMSE','GARCH: Δ% (p)','GJR-GARCH: Δ% (p)','EGARCH: Δ% (p)'],rows,['r','l','l','r','r','r','r'])
+# ---- A6 no-embargo sensitivity, full test samples (matched-date forecasts in replication CSV)
+ne = pd.read_csv(R+'stage6/results/no_embargo/stage6_9_no_embargo_comparisons.csv')
+assert len(ne)==108 and not ne.duplicated(['h','model','family','input','evaluation']).any()
+assert set(ne['evaluation'])=={'embargo_matched','no_embargo_full','no_embargo_matched'}
+assert set(ne['model'])=={'HAR','Ridge'} and set(ne['family'])=={'GARCH','GJR','EGARCH'}
+assert np.allclose(ne['delta_rmse_pct'],100*(ne['augmented_rmse']/ne['baseline_rmse']-1))
+rows=[]
+for H in [1,5,10,22]:
+    for m, inp in [('HAR','current'),('Ridge','current'),('Ridge','21_lags')]:
+        d=ne[(ne.h==H)&(ne.model==m)&(ne['input']==inp)&(ne.evaluation=='no_embargo_full')].set_index('family')
+        assert len(d)==3 and np.allclose(d.baseline_rmse,d.baseline_rmse.iloc[0])
+        assert (d.n_test=={1:549,5:549,10:548,22:546}[H]).all()
+        cells=[f"{'0.00' if abs(d.loc[k,'delta_rmse_pct'])<0.005 else num(d.loc[k,'delta_rmse_pct'],2,True)} ({pfmt(d.loc[k,'p_squared'])}){star(d.loc[k,'p_squared'])}" for k in ['GARCH','GJR','EGARCH']]
+        rows.append([H if m=='HAR' else '',m,'Current' if inp=='current' else '21 lags',num(d.baseline_rmse.iloc[0],4),*cells])
+T['a6']=md(['h','Model','GARCH input','Past VIX: RMSE','GARCH: Δ% (p)','GJR-GARCH: Δ% (p)','EGARCH: Δ% (p)'],rows,['r','l','l','r','r','r','r'])
 with open('tables.json', 'w', encoding='utf-8') as f:
     json.dump(T, f, ensure_ascii=False, indent=1)
 print(T['t3'])

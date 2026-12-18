@@ -1,0 +1,30 @@
+{
+  "status": "complete_linear_models",
+  "horizons": [
+    1,
+    5,
+    10,
+    22
+  ],
+  "families": [
+    "garch",
+    "gjr",
+    "egarch"
+  ],
+  "models": [
+    "HAR",
+    "Ridge"
+  ],
+  "lookback": 21,
+  "specification": "exp_t",
+  "main": "original 70/15/15 chronological split with L-1+h embargo",
+  "sensitivity": "unchanged train block; zero embargo at validation and test boundaries; validation retuning permitted",
+  "matched_dates": "first L-1+h test origins excluded from no-embargo forecasts for common-date comparison; not refitted",
+  "warning": "The ordinary no-embargo full sample permits earlier-block target dates later than some later-block origins at multi-day horizons. Deliberately a sensitivity, not the primary leakage-free design.",
+  "metrics": "VIX points; original Stage 6 DM with squared and absolute loss, negative favours augmented; Ridge controls use augmented model penalty on VIX-only inputs",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3",
+  "scipy": "1.17.0",
+  "sklearn": "1.8.0"
+}
