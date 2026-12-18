@@ -1,0 +1,364 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{./}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+\bibliographystyle{chicago}
+
+\captionsetup[figure]{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{0.2em}
+\renewcommand{\arraystretch}{1.02}
+
+\title{\vspace{-1.4cm}\textbf{Stage 6: Robustness and Extensions}\\[0.3em]
+\large Does GARCH Information Improve Forecasts of Implied Volatility?}
+\author{Satvik Sharma}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.8em}
+
+\section{Objective and answer}
+
+Stage~5 found that, one day ahead, a symmetric GARCH(1,1) variable adds nothing to past VIX:
+Ridge gained an insignificant 0.8\%, and the LSTM became significantly worse after the
+April~2025 relief rally. Stage~6 asks whether GARCH becomes useful \emph{under other horizons or
+better volatility specifications}: longer horizons (6.1), asymmetric GJR-GARCH and EGARCH
+(6.2), high-volatility periods (6.3), and alternative lookbacks and GARCH specifications (6.4).
+
+\textbf{Answer: no. Asymmetric GARCH explains and removes the Stage~5 failure, but it does not
+turn GARCH into a useful predictor.} Across 36 primary comparisons (HAR, Ridge and LSTM
+$\times$ three GARCH families $\times$ four horizons), none is significantly better than the
+model without GARCH, and the three that are significant under absolute loss all favour the
+model \emph{without} it. Replacing symmetric GARCH with GJR or EGARCH turns the one-day LSTM's
+5.7\% loss into a 1.7--2.1\% gain, significantly better than the symmetric version
+($p\approx0.045$), so the Stage~5 failure was caused by symmetry. But that gain over the
+VIX-only LSTM is not significant ($p=0.085$ at best), and on validation every GARCH-LSTM is
+worse than its VIX-only partner. GARCH helps on high-volatility days of the test block, but
+over 2017--2026, with COVID and 2022 in the sample, the stress-period gain does not replicate
+while the cost on normal days does.
+
+\section{Design}
+
+\paragraph{What is held fixed from Stage 5.} The split rule (70/15/15 chronological on sample
+index, embargo $L-1+H$ at the start of validation and test, which guarantees every training
+target predates the first validation input), the scaling (pooled training mean and s.d.\ for
+VIX; separate ones for $G$), the Ridge grid and validation rule, the LSTM architecture and
+training rule (1 layer, 32 units; Adam, batch 64, clipping, early stopping), the ten paired
+seeds, and the DM test \citep{diebold1995,harvey1997}. The headline GARCH specification is
+Stage~5's validation choice, expanding window with Student-$t$ innovations, for every family.
+At $h=1$ every Stage~5 number is reproduced (linear models to $10^{-14}$, LSTMs to
+$3\times10^{-7}$).
+
+\paragraph{6.1 Horizons.} Direct forecasts of $\mathrm{VIX}_{t+h}$ for $h=5,10,22$ (with $h=1$ as
+the anchor), from $\mathrm{VIX}_{t-20},\dots,\mathrm{VIX}_t$ and, for the GARCH models, the same
+21 lags of the horizon-matched measure
+\[
+\mathrm{GARCHVOL}_{t,h}=\sqrt{\tfrac{252}{h}\textstyle\sum_{k=1}^{h}E_t\,\sigma^2_{t+k}},
+\]
+which at $h=22$ is exactly Stage~4's 22-day measure. Test blocks have 528, 524, 518 and 504
+days and all end on 21~August~2026. For $h>1$ the errors overlap, so the DM long-run variance
+uses $h-1$ Newey--West lags. The \citet{clark2007} test is reported for the nested linear pairs.
+
+\paragraph{6.2 Asymmetric GARCH.} GJR-GARCH(1,1,1) \citep{glosten1993} adds
+$\gamma\varepsilon^2_{t-1}\mathbf 1(\varepsilon_{t-1}<0)$, so falls raise variance more than rises;
+EGARCH(1,1,1) \citep{nelson1991} models $\ln\sigma^2_t$ with a signed term $\gamma z_{t-1}$, so a
+large rise can \emph{lower} volatility. Both were re-estimated every trading day exactly as in
+Stage~4: cold start, on S\&P~500 returns up to and including day $t$, rolling (2,500 days) or
+expanding (from 1990), Student-$t$ or Gaussian. That is 29,440 new fits, all of which converged
+first time. GJR multi-step variances follow the usual recursion. For EGARCH with Student-$t$
+errors $E_t\sigma^2_{t+k}$ is infinite for $k\ge2$ (the $t$ distribution has no moment generating
+function), so the multi-step expectation is computed exactly over the fit's own standardised
+residuals, all dated $\le t$. It agrees with arch's bootstrap simulation within Monte Carlo
+error. Rewriting every return after $t$ (128 comparisons, including a $-20\%$ crash on $t+1$)
+changes no feature by more than $4\times10^{-15}$.
+
+\paragraph{6.3 Regimes.} An origin is \emph{high-volatility} if $\mathrm{VIX}_t\ge25$, which is known
+when the forecast is made and is about the training-block 90th percentile; 20 is used as a
+check. For each GARCH model against its no-GARCH counterpart, the squared-error differential is
+regressed on the two regime dummies with Newey--West errors, giving the mean differential and
+its $p$-value in each regime (the \citealp{giacomini2006} conditional test). The test block has
+only 38 high-volatility origins, 16 of them in April~2025, so the linear models are also
+evaluated recursively: re-estimated each January on all earlier data (with the same internal
+validation split and embargo) and used to forecast every target in that year, 2017--2026.
+This gives 2,422 forecasts per horizon, 365 of them from high-volatility origins, including
+February~2018, March~2020 and 2022.
+
+\section{Why asymmetry should matter}
+
+Table~\ref{tab:asym} confirms that asymmetry is both statistically strong and of exactly the
+kind the VIX has. In every daily fit, for all eight specifications, the asymmetry parameter has
+the leverage sign. On returns up to the end of the training block, GJR and EGARCH lower BIC by
+208 and 244. Above all, the asymmetric features track the VIX day to day: the correlation of
+daily changes rises from 0.49 to 0.78--0.81. On days when the S\&P rose more than 2\% the VIX
+fell by 3.9 points on average; symmetric GARCH \emph{rose} by 1.9, while GJR and EGARCH fell.
+Figure~\ref{fig:apr} shows the April~2025 case: after the 9~April rally the VIX fell to 33.6,
+symmetric GARCH jumped to 58.8, GJR read 48.0 and EGARCH 41.2.
+
+\begin{table}[H]
+\centering\small
+\caption{Asymmetry. Student-$t$ fits on returns from 1990 to the end of the training block
+(4~April~2022). Correlations and mean daily changes use the one-day expanding Student-$t$
+feature on the training block; ``$r>2\%$'' and ``$r<-2\%$'' are the 47 and 74
+training days with S\&P~500 log returns above $+2\%$ / below $-2\%$.}\label{tab:asym}
+\begin{tabular}{lrrcccrr}
+\toprule
+& & & $\gamma$ & \multicolumn{2}{c}{corr.\ with VIX} & \multicolumn{2}{c}{mean daily change} \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Family & log-lik & BIC & ($t$-stat) & levels & changes & $r>2\%$ & $r<-2\%$ \\
+\midrule
+\csname @@input\endcsname tables/tab_asym.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+\subsection{6.1 Longer horizons}
+
+\textbf{No GARCH model is significantly better than its counterpart at any horizon}
+(Table~\ref{tab:h61}, below). Ridge changes by $-0.8\%$, $+0.1\%$, $-0.0\%$ and $+1.6\%$ at
+$h=1,5,10,22$ (DM $p$ = 0.51, 0.93, 0.98, 0.37), HAR + GARCH stays within 0.33\% of HAR, and
+Clark--West, marginal at $h=1$ ($p=0.071$), weakens to $p$ = 0.18, 0.19 and 0.54. Ridge + GARCH
+is also worse on validation at every horizon. What longer horizons do bring is mean reversion:
+HAR's $R^2$ against the random walk rises from 0.04 to 0.32, and HAR beats the random walk
+significantly at $h=5$ and $10$. That gain comes from past VIX. Against the training mean, $R^2$
+falls towards zero at $h=22$ because the test-block VIX averages above the training mean.
+
+The one pro-GARCH result is the \textbf{LSTM at $h=22$}: the GARCH-LSTM is better in 9 of 10 paired
+seeds (paired $p=0.025$; Table~\ref{tab:seeds}) and on validation in 8 of 10, and 2.1\% better
+after averaging. But its DM test is insignificant ($p=0.31$), Ridge moves the other way, and the
+LSTM it improves on is the weakest model at that horizon: at 4.71 the GARCH-LSTM still trails
+HAR (4.60). At longer horizons GARCH's lags sum to a negative number, and in HAR + GARCH the
+coefficient on $G_t$ at $h=22$ is $-0.135$: for a given VIX, a higher GARCH reading predicts a
+slightly \emph{lower} VIX a month later, consistent with a narrow VIX--GARCH gap (a small
+variance risk premium) preceding VIX declines. The effect is too small to show up in accuracy.
+
+\begin{table}[H]
+\centering\small
+\caption{Symmetric GARCH at each horizon. $R^2_{OS}$ against the training mean;
+$R^2_{OS,RW}$ against the random walk. DM under squared loss (negative favours the first
+model; $p$ in brackets): GARCH models against their counterpart, others against the random
+walk. $^{*}p<0.05$, $^{\dagger}p<0.10$. LSTM rows average ten seeds' forecasts.}\label{tab:h61}
+\begin{tabular}{rlrrrrl}
+\toprule
+$h$ & Model & RMSE & MAE & $R^2_{OS}$ & $R^2_{OS,RW}$ & DM test \\
+\midrule
+\csname @@input\endcsname tables/tab_h61.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{6.2 Symmetric versus asymmetric GARCH}
+
+\begin{table}[H]
+\centering\small
+\caption{Test RMSE without GARCH, and the \% change from adding each family's horizon-matched
+variable (DM $p$ against no GARCH in brackets). Last column: DM $p$ of GJR / EGARCH against the
+symmetric GARCH version of the same model. $^{*}p<0.05$, $^{\dagger}p<0.10$.}\label{tab:h62}
+\begin{tabular}{rlrlllc}
+\toprule
+$h$ & Model & no GARCH & + GARCH & + GJR & + EGARCH & vs symmetric \\
+\midrule
+\csname @@input\endcsname tables/tab_h62.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The Stage 5 failure was caused by symmetry.} At $h=1$ the symmetric GARCH-LSTM is
+5.7\% worse than the VIX-only LSTM; with GJR or EGARCH it is 1.7\% or 2.1\% \emph{better}, and both
+are significantly more accurate than the symmetric version ($p=0.045$, $0.049$;
+Table~\ref{tab:h62}). The whole difference is April~2025: the symmetric GARCH-LSTM's extra
+squared error that month is $+310$; with GJR it is $-92$, with EGARCH $-112$. After the 9~April
+rally the asymmetric networks forecast within a point of the VIX-only LSTM rather than
+3--6~points above it.
+
+\paragraph{But asymmetry removes the harm without adding information.} The asymmetric LSTMs'
+gain over the VIX-only LSTM is not significant (EGARCH $p=0.085$, the closest any of the 36
+comparisons comes to 5\%; GJR $p=0.17$); per seed they are better in 7 and 6 of 10
+(Table~\ref{tab:seeds}). On \emph{validation}, all 30 GARCH-LSTMs at $h=1$ are worse than their
+VIX-only partners, so a validation-based choice would never have picked them. In Ridge, GJR
+gives the largest gains ($-1.2\%$ at $h=1$, $-0.8\%$ at $h=5$; $p\ge0.26$). HAR gets slightly worse
+with either asymmetric variable at every horizon. At $h=22$ all three families make Ridge worse,
+the asymmetric ones most. Overall, 15 of the 36 comparisons have a lower RMSE, none is
+significant at 5\% under squared loss, and the three significant under absolute loss
+(LSTM + GARCH at $h=1$, HAR + GJR at $h=1$, Ridge + EGARCH at $h=22$) all favour the model without
+GARCH (Figure~\ref{fig:rmse}).
+
+\begin{table}[H]
+\centering\small
+\caption{Paired LSTM seeds: mean test-RMSE difference (GARCH-family LSTM minus VIX-only LSTM,
+same seed), number of seeds in which the GARCH version is better on test and on validation,
+and the paired $t$-test $p$-value.}\label{tab:seeds}
+\begin{tabular}{rlrccc}
+\toprule
+$h$ & Input & mean diff & better (test) & paired $p$ & better (val) \\
+\midrule
+\csname @@input\endcsname tables/tab_seeds.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{6.3 Normal versus high-volatility periods}
+
+\paragraph{Test block.} The direction is consistent: of 36 model--family--horizon cells, the
+GARCH version has a lower RMSE on high-volatility days in 23 and a higher RMSE on normal days in
+30 (Table~\ref{tab:regtest}). The clearest case is LSTM + EGARCH at $h=1$, significantly better on
+high-volatility days ($p=0.007$), significantly worse on normal days ($p=0.015$), with the two
+regimes significantly different ($p=0.006$). But 29 of the 38 high-volatility origins are April~2025
+and March~2026, and at the 20 threshold (125 days) no cell is significantly better in the high
+regime.
+
+\paragraph{2017--2026 (linear models).} With 365 high-volatility origins, the stress gain does
+not replicate (Table~\ref{tab:regrec}, Figure~\ref{fig:rec}). No GARCH variable is significantly
+better on high-volatility days at any horizon; the closest is Ridge + EGARCH at $h=22$
+($-2.9\%$, $p=0.052$), also the only variant with a lower overall RMSE ($p=0.084$). The cost on
+normal days does replicate: adding GARCH is significantly worse there in 8 of 24 cells and
+significantly better in none, and the four significant overall results all go against GARCH.
+In 2020 every GARCH variable made Ridge's one-day forecasts worse; 2025 is the only year in which
+the asymmetric variables helped at $h=1$. \textbf{GARCH is not reliably more useful in stress
+periods.}
+
+\begin{table}[H]
+\centering\small
+\caption{Recursive evaluation, 2017--2026 (2,422 forecasts per horizon; 365 origins with
+$\mathrm{VIX}_t\ge25$). \% change in RMSE from adding the GARCH variable, overall and by regime, with
+the DM $p$ (overall) or the conditional-test $p$ (by regime). $^{*}p<0.05$, $^{\dagger}p<0.10$.}\label{tab:regrec}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rlllllll}
+\toprule
+& & \multicolumn{3}{c}{HAR + $G$} & \multicolumn{3}{c}{Ridge + $G$} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+$h$ & $G$ & all & normal & high & all & normal & high \\
+\midrule
+\csname @@input\endcsname tables/tab_regime_rec.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{6.4 Limited robustness}
+
+\textbf{Lookback.} With 5, 10 or 20 lags, none of the 48 Ridge + GARCH-family results is
+significant (smallest $p=0.145$); the pattern of small gains at $h\le10$ and losses at $h=22$ is
+the same at every lookback. For the LSTM (five paired seeds) the GARCH version is worse at $h=1$
+for every lookback (better in 1, 1 and 0 of 5 seeds); at $h=22$ it is mixed (1, 4 and 5 of 5),
+echoing the one positive LSTM result above, and never significant ($p\ge0.16$).
+\textbf{GARCH specification.} Across 3 families $\times$ \{rolling, expanding\} $\times$
+\{Gaussian, Student-$t$\} $\times$ 4 horizons, 28 of 48 Ridge + $G$ variants lower RMSE and none
+is significant under DM or Clark--West; at $h=22$ all 12 are worse. HAR + $G$ is better in 14 of
+48, never significantly. \textbf{Measure.} The one-day, horizon-matched and 22-day measures give
+test RMSEs within 0.02 of each other in every family and horizon, so using the 22-day measure at
+long horizons does not change anything.
+
+\section{Conclusion}
+
+\textbf{GARCH does not become useful at longer horizons, with an asymmetric specification, or
+in stress periods.} The asymmetric specification does matter, but in a narrower way than hoped:
+it explains and removes the Stage~5 LSTM failure. A GARCH model with the VIX's own asymmetry
+stops pushing forecasts in the wrong direction after rallies, which is why it stops hurting. But
+a GARCH model that tracks the VIX more closely is, for the same reason, closer to duplicating it.
+$\mathrm{VIX}_t$ is already a forward-looking, asymmetric volatility forecast, priced from far more
+information than a GARCH filter of past S\&P~500 returns, and its own history absorbs what GARCH
+knows at every horizon tested. Multiple testing points the same way: 36 comparisons under two
+loss functions are 72 tests, so three or four nominally significant results would be expected by
+chance; three occur, and all favour the model without GARCH.
+
+\paragraph{Implications.} Stages~5 and~6 together give a consistent negative answer to the
+project question for this sample: past VIX alone, through a three-parameter HAR, is as good as
+anything that adds GARCH information. The positive findings worth reporting are methodological:
+the leakage-free daily re-estimation, the paired-seed design that separates a GARCH effect from
+initialisation noise, and the diagnosis that symmetric GARCH misleads a flexible model after
+relief rallies.
+
+\paragraph{Limitations.} One 2024--26 test window for the LSTMs, whose high-volatility days are
+two episodes; the recursive 2017--2026 evaluation covers the linear models only; a single network
+architecture; the headline GARCH specification is held at Stage~5's choice rather than re-selected
+per family and horizon (6.4 shows the alternatives give the same answer); and many tests are
+reported, so isolated $p$-values near 0.05 should not be over-read.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{2pt}
+
+\bibitem[Clark and West(2007)]{clark2007}
+Clark, T.~E. and K.~D. West (2007). Approximately normal tests for equal predictive accuracy in
+nested models. \emph{Journal of Econometrics} 138(1), 291--311.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Diebold, F.~X. and R.~S. Mariano (1995). Comparing predictive accuracy. \emph{Journal of
+Business \& Economic Statistics} 13(3), 253--263.
+
+\bibitem[Giacomini and White(2006)]{giacomini2006}
+Giacomini, R. and H.~White (2006). Tests of conditional predictive ability.
+\emph{Econometrica} 74(6), 1545--1578.
+
+\bibitem[Glosten et al.(1993)]{glosten1993}
+Glosten, L.~R., R.~Jagannathan, and D.~E. Runkle (1993). On the relation between the expected
+value and the volatility of the nominal excess return on stocks. \emph{Journal of Finance} 48(5),
+1779--1801.
+
+\bibitem[Harvey et al.(1997)]{harvey1997}
+Harvey, D., S.~Leybourne, and P.~Newbold (1997). Testing the equality of prediction mean
+squared errors. \emph{International Journal of Forecasting} 13(2), 281--291.
+
+\bibitem[Nelson(1991)]{nelson1991}
+Nelson, D.~B. (1991). Conditional heteroskedasticity in asset returns: A new approach.
+\emph{Econometrica} 59(2), 347--370.
+
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section*{Figures and supplementary table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{fig1_april2025_families.png}
+\caption{One-day GARCH, GJR and EGARCH features (expanding, Student-$t$) against the VIX,
+March--May~2025, with daily S\&P~500 returns. All three rise into the sell-off. After the
+$+9.1\%$ (log) rally on 9~April the VIX falls; symmetric GARCH jumps to its high for the
+episode, GJR barely moves, EGARCH falls.}\label{fig:apr}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig2_rmse_change_by_horizon.png}
+\caption{Percentage change in test RMSE from adding each GARCH variable, by model and horizon.
+No bar is significant at 5\%. The asymmetric variables reverse the symmetric GARCH-LSTM's loss at
+$h=1$; at $h=22$ every family makes Ridge worse.}\label{fig:rmse}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{fig3_recursive_cumulative.png}
+\caption{Recursive 2017--2026 evaluation: cumulative squared-error gain of Ridge + $G$ over Ridge
+(above zero means GARCH helps), with the VIX shaded. At $h=1$ all three lose in March~2020 and
+never recover. At $h=22$ only EGARCH ends above zero, on gains in 2020 and 2022.}\label{fig:rec}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig4_seed_pairs.png}
+\caption{Per-seed test-RMSE difference, GARCH-family LSTM minus VIX-only LSTM (same seed);
+bars are means. Asymmetric inputs pull the $h=1$ differences below zero; symmetric GARCH helps
+only at $h=22$.}\label{fig:seedfig}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Test block, high-volatility origins ($\mathrm{VIX}_t\ge25$, 38 days) versus normal: \%
+change in RMSE from adding $G$. $^{*}$ conditional-test $p<0.05$ in that regime, $^{\dagger}p<0.10$.}\label{tab:regtest}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rlllllll}
+\toprule
+& & \multicolumn{2}{c}{HAR + $G$} & \multicolumn{2}{c}{Ridge + $G$} & \multicolumn{2}{c}{LSTM + $G$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+$h$ & $G$ & normal & high & normal & high & normal & high \\
+\midrule
+\csname @@input\endcsname tables/tab_regime_test.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

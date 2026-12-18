@@ -1,0 +1,698 @@
+TY  - JOUR
+AU  - Andersen, Torben G.
+AU  - Bollerslev, Tim
+PY  - 1998
+TI  - Answering the skeptics: Yes, standard volatility models do provide accurate forecasts
+JO  - International Economic Review
+T2  - International Economic Review
+VL  - 39
+IS  - 4
+SP  - 885
+EP  - 905
+DO  - 10.2307/2527343
+UR  - https://doi.org/10.2307/2527343
+ER  - 
+
+TY  - JOUR
+AU  - Bekaert, Geert
+AU  - Hoerova, Marie
+PY  - 2014
+TI  - The VIX, the variance premium and stock market volatility
+JO  - Journal of Econometrics
+T2  - Journal of Econometrics
+VL  - 183
+IS  - 2
+SP  - 181
+EP  - 192
+DO  - 10.1016/j.jeconom.2014.05.008
+UR  - https://doi.org/10.1016/j.jeconom.2014.05.008
+ER  - 
+
+TY  - JOUR
+AU  - Bekaert, Geert
+AU  - Wu, Guojun
+PY  - 2000
+TI  - Asymmetric volatility and risk in equity markets
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 13
+IS  - 1
+SP  - 1
+EP  - 42
+DO  - 10.1093/rfs/13.1.1
+UR  - https://doi.org/10.1093/rfs/13.1.1
+ER  - 
+
+TY  - JOUR
+AU  - Blair, Bevan J.
+AU  - Poon, Ser-Huang
+AU  - Taylor, Stephen J.
+PY  - 2001
+TI  - Forecasting S&P 100 volatility: The incremental information content of implied volatilities and high-frequency index returns
+JO  - Journal of Econometrics
+T2  - Journal of Econometrics
+VL  - 105
+IS  - 1
+SP  - 5
+EP  - 26
+DO  - 10.1016/S0304-4076(01)00068-9
+UR  - https://doi.org/10.1016/S0304-4076(01)00068-9
+ER  - 
+
+TY  - JOUR
+AU  - Bollerslev, Tim
+PY  - 1986
+TI  - Generalized autoregressive conditional heteroskedasticity
+JO  - Journal of Econometrics
+T2  - Journal of Econometrics
+VL  - 31
+IS  - 3
+SP  - 307
+EP  - 327
+DO  - 10.1016/0304-4076(86)90063-1
+UR  - https://doi.org/10.1016/0304-4076(86)90063-1
+ER  - 
+
+TY  - JOUR
+AU  - Bollerslev, Tim
+AU  - Tauchen, George
+AU  - Zhou, Hao
+PY  - 2009
+TI  - Expected stock returns and variance risk premia
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 22
+IS  - 11
+SP  - 4463
+EP  - 4492
+DO  - 10.1093/rfs/hhp008
+UR  - https://doi.org/10.1093/rfs/hhp008
+ER  - 
+
+TY  - JOUR
+AU  - Bucci, Andrea
+PY  - 2020
+TI  - Realized volatility forecasting with neural networks
+JO  - Journal of Financial Econometrics
+T2  - Journal of Financial Econometrics
+VL  - 18
+IS  - 3
+SP  - 502
+EP  - 531
+DO  - 10.1093/jjfinec/nbaa008
+UR  - https://doi.org/10.1093/jjfinec/nbaa008
+ER  - 
+
+TY  - JOUR
+AU  - Campbell, John Y.
+AU  - Thompson, Samuel B.
+PY  - 2008
+TI  - Predicting excess stock returns out of sample: Can anything beat the historical average?
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 21
+IS  - 4
+SP  - 1509
+EP  - 1531
+DO  - 10.1093/rfs/hhm055
+UR  - https://doi.org/10.1093/rfs/hhm055
+ER  - 
+
+TY  - JOUR
+AU  - Canina, Linda
+AU  - Figlewski, Stephen
+PY  - 1993
+TI  - The informational content of implied volatility
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 6
+IS  - 3
+SP  - 659
+EP  - 681
+DO  - 10.1093/rfs/6.3.659
+UR  - https://doi.org/10.1093/rfs/6.3.659
+ER  - 
+
+TY  - JOUR
+AU  - Carr, Peter
+AU  - Wu, Liuren
+PY  - 2009
+TI  - Variance risk premiums
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 22
+IS  - 3
+SP  - 1311
+EP  - 1341
+DO  - 10.1093/rfs/hhn038
+UR  - https://doi.org/10.1093/rfs/hhn038
+ER  - 
+
+TY  - JOUR
+AU  - Christensen, B. J.
+AU  - Prabhala, N. R.
+PY  - 1998
+TI  - The relation between implied and realized volatility
+JO  - Journal of Financial Economics
+T2  - Journal of Financial Economics
+VL  - 50
+IS  - 2
+SP  - 125
+EP  - 150
+DO  - 10.1016/S0304-405X(98)00034-8
+UR  - https://doi.org/10.1016/S0304-405X(98)00034-8
+ER  - 
+
+TY  - JOUR
+AU  - Christensen, Kim
+AU  - Siggaard, Mathias
+AU  - Veliyev, Bezirgen
+PY  - 2023
+TI  - A machine learning approach to volatility forecasting
+JO  - Journal of Financial Econometrics
+T2  - Journal of Financial Econometrics
+VL  - 21
+IS  - 5
+SP  - 1680
+EP  - 1727
+DO  - 10.1093/jjfinec/nbac020
+UR  - https://doi.org/10.1093/jjfinec/nbac020
+ER  - 
+
+TY  - JOUR
+AU  - Christie, Andrew A.
+PY  - 1982
+TI  - The stochastic behavior of common stock variances: Value, leverage and interest rate effects
+JO  - Journal of Financial Economics
+T2  - Journal of Financial Economics
+VL  - 10
+IS  - 4
+SP  - 407
+EP  - 432
+DO  - 10.1016/0304-405X(82)90018-6
+UR  - https://doi.org/10.1016/0304-405X(82)90018-6
+ER  - 
+
+TY  - JOUR
+AU  - Clark, Todd E.
+AU  - West, Kenneth D.
+PY  - 2007
+TI  - Approximately normal tests for equal predictive accuracy in nested models
+JO  - Journal of Econometrics
+T2  - Journal of Econometrics
+VL  - 138
+IS  - 1
+SP  - 291
+EP  - 311
+DO  - 10.1016/j.jeconom.2006.05.023
+UR  - https://doi.org/10.1016/j.jeconom.2006.05.023
+ER  - 
+
+TY  - JOUR
+AU  - Corsi, Fulvio
+PY  - 2009
+TI  - A simple approximate long-memory model of realized volatility
+JO  - Journal of Financial Econometrics
+T2  - Journal of Financial Econometrics
+VL  - 7
+IS  - 2
+SP  - 174
+EP  - 196
+DO  - 10.1093/jjfinec/nbp001
+UR  - https://doi.org/10.1093/jjfinec/nbp001
+ER  - 
+
+TY  - JOUR
+AU  - Degiannakis, Stavros
+AU  - Filis, George
+AU  - Hassani, Hossein
+PY  - 2018
+TI  - Forecasting global stock market implied volatility indices
+JO  - Journal of Empirical Finance
+T2  - Journal of Empirical Finance
+VL  - 46
+SP  - 111
+EP  - 129
+DO  - 10.1016/j.jempfin.2017.12.008
+UR  - https://doi.org/10.1016/j.jempfin.2017.12.008
+ER  - 
+
+TY  - JOUR
+AU  - Dickey, David A.
+AU  - Fuller, Wayne A.
+PY  - 1979
+TI  - Distribution of the estimators for autoregressive time series with a unit root
+JO  - Journal of the American Statistical Association
+T2  - Journal of the American Statistical Association
+VL  - 74
+IS  - 366
+SP  - 427
+EP  - 431
+DO  - 10.1080/01621459.1979.10482531
+UR  - https://doi.org/10.1080/01621459.1979.10482531
+ER  - 
+
+TY  - JOUR
+AU  - Diebold, Francis X.
+AU  - Mariano, Roberto S.
+PY  - 1995
+TI  - Comparing predictive accuracy
+JO  - Journal of Business & Economic Statistics
+T2  - Journal of Business & Economic Statistics
+VL  - 13
+IS  - 3
+SP  - 253
+EP  - 263
+DO  - 10.1080/07350015.1995.10524599
+UR  - https://doi.org/10.1080/07350015.1995.10524599
+ER  - 
+
+TY  - JOUR
+AU  - Engle, Robert F.
+PY  - 1982
+TI  - Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation
+JO  - Econometrica
+T2  - Econometrica
+VL  - 50
+IS  - 4
+SP  - 987
+EP  - 1007
+DO  - 10.2307/1912773
+UR  - https://doi.org/10.2307/1912773
+ER  - 
+
+TY  - JOUR
+AU  - Engle, Robert F.
+AU  - Ng, Victor K.
+PY  - 1993
+TI  - Measuring and testing the impact of news on volatility
+JO  - Journal of Finance
+T2  - Journal of Finance
+VL  - 48
+IS  - 5
+SP  - 1749
+EP  - 1778
+DO  - 10.1111/j.1540-6261.1993.tb05127.x
+UR  - https://doi.org/10.1111/j.1540-6261.1993.tb05127.x
+ER  - 
+
+TY  - JOUR
+AU  - Fernandes, Marcelo
+AU  - Medeiros, Marcelo C.
+AU  - Scharth, Marcel
+PY  - 2014
+TI  - Modeling and predicting the CBOE market volatility index
+JO  - Journal of Banking & Finance
+T2  - Journal of Banking & Finance
+VL  - 40
+SP  - 1
+EP  - 10
+DO  - 10.1016/j.jbankfin.2013.11.004
+UR  - https://doi.org/10.1016/j.jbankfin.2013.11.004
+ER  - 
+
+TY  - JOUR
+AU  - Fleming, Jeff
+AU  - Ostdiek, Barbara
+AU  - Whaley, Robert E.
+PY  - 1995
+TI  - Predicting stock market volatility: A new measure
+JO  - Journal of Futures Markets
+T2  - Journal of Futures Markets
+VL  - 15
+IS  - 3
+SP  - 265
+EP  - 302
+DO  - 10.1002/fut.3990150303
+UR  - https://doi.org/10.1002/fut.3990150303
+ER  - 
+
+TY  - JOUR
+AU  - Giacomini, Raffaella
+AU  - White, Halbert
+PY  - 2006
+TI  - Tests of conditional predictive ability
+JO  - Econometrica
+T2  - Econometrica
+VL  - 74
+IS  - 6
+SP  - 1545
+EP  - 1578
+DO  - 10.1111/j.1468-0262.2006.00718.x
+UR  - https://doi.org/10.1111/j.1468-0262.2006.00718.x
+ER  - 
+
+TY  - JOUR
+AU  - Giot, Pierre
+PY  - 2005
+TI  - Relationships between implied volatility indexes and stock index returns
+JO  - Journal of Portfolio Management
+T2  - Journal of Portfolio Management
+VL  - 31
+IS  - 3
+SP  - 92
+EP  - 100
+DO  - 10.3905/jpm.2005.500363
+UR  - https://doi.org/10.3905/jpm.2005.500363
+ER  - 
+
+TY  - JOUR
+AU  - Glosten, Lawrence R.
+AU  - Jagannathan, Ravi
+AU  - Runkle, David E.
+PY  - 1993
+TI  - On the relation between the expected value and the volatility of the nominal excess return on stocks
+JO  - Journal of Finance
+T2  - Journal of Finance
+VL  - 48
+IS  - 5
+SP  - 1779
+EP  - 1801
+DO  - 10.1111/j.1540-6261.1993.tb05128.x
+UR  - https://doi.org/10.1111/j.1540-6261.1993.tb05128.x
+ER  - 
+
+TY  - JOUR
+AU  - Gu, Shihao
+AU  - Kelly, Bryan
+AU  - Xiu, Dacheng
+PY  - 2020
+TI  - Empirical asset pricing via machine learning
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 33
+IS  - 5
+SP  - 2223
+EP  - 2273
+DO  - 10.1093/rfs/hhaa009
+UR  - https://doi.org/10.1093/rfs/hhaa009
+ER  - 
+
+TY  - JOUR
+AU  - Hansen, Peter R.
+AU  - Lunde, Asger
+PY  - 2005
+TI  - A forecast comparison of volatility models: Does anything beat a GARCH(1,1)?
+JO  - Journal of Applied Econometrics
+T2  - Journal of Applied Econometrics
+VL  - 20
+IS  - 7
+SP  - 873
+EP  - 889
+DO  - 10.1002/jae.800
+UR  - https://doi.org/10.1002/jae.800
+ER  - 
+
+TY  - JOUR
+AU  - Hao, Jinji
+AU  - Zhang, Jin E.
+PY  - 2013
+TI  - GARCH option pricing models, the CBOE VIX, and variance risk premium
+JO  - Journal of Financial Econometrics
+T2  - Journal of Financial Econometrics
+VL  - 11
+IS  - 3
+SP  - 556
+EP  - 580
+DO  - 10.1093/jjfinec/nbs026
+UR  - https://doi.org/10.1093/jjfinec/nbs026
+ER  - 
+
+TY  - JOUR
+AU  - Harvey, David
+AU  - Leybourne, Stephen
+AU  - Newbold, Paul
+PY  - 1997
+TI  - Testing the equality of prediction mean squared errors
+JO  - International Journal of Forecasting
+T2  - International Journal of Forecasting
+VL  - 13
+IS  - 2
+SP  - 281
+EP  - 291
+DO  - 10.1016/S0169-2070(96)00719-4
+UR  - https://doi.org/10.1016/S0169-2070(96)00719-4
+ER  - 
+
+TY  - JOUR
+AU  - Hochreiter, Sepp
+AU  - Schmidhuber, Jürgen
+PY  - 1997
+TI  - Long short-term memory
+JO  - Neural Computation
+T2  - Neural Computation
+VL  - 9
+IS  - 8
+SP  - 1735
+EP  - 1780
+DO  - 10.1162/neco.1997.9.8.1735
+UR  - https://doi.org/10.1162/neco.1997.9.8.1735
+ER  - 
+
+TY  - JOUR
+AU  - Hoerl, Arthur E.
+AU  - Kennard, Robert W.
+PY  - 1970
+TI  - Ridge regression: Biased estimation for nonorthogonal problems
+JO  - Technometrics
+T2  - Technometrics
+VL  - 12
+IS  - 1
+SP  - 55
+EP  - 67
+DO  - 10.1080/00401706.1970.10488634
+UR  - https://doi.org/10.1080/00401706.1970.10488634
+ER  - 
+
+TY  - JOUR
+AU  - Jiang, George J.
+AU  - Tian, Yisong S.
+PY  - 2005
+TI  - The model-free implied volatility and its information content
+JO  - Review of Financial Studies
+T2  - Review of Financial Studies
+VL  - 18
+IS  - 4
+SP  - 1305
+EP  - 1342
+DO  - 10.1093/rfs/hhi027
+UR  - https://doi.org/10.1093/rfs/hhi027
+ER  - 
+
+TY  - JOUR
+AU  - Kambouroudis, Dimos S.
+AU  - McMillan, David G.
+PY  - 2016
+TI  - Does VIX or volume improve GARCH volatility forecasts?
+JO  - Applied Economics
+T2  - Applied Economics
+VL  - 48
+IS  - 13
+SP  - 1210
+EP  - 1228
+DO  - 10.1080/00036846.2015.1096004
+UR  - https://doi.org/10.1080/00036846.2015.1096004
+ER  - 
+
+TY  - JOUR
+AU  - Kim, Ha Young
+AU  - Won, Chang Hyun
+PY  - 2018
+TI  - Forecasting the volatility of stock price index: A hybrid model integrating LSTM with multiple GARCH-type models
+JO  - Expert Systems with Applications
+T2  - Expert Systems with Applications
+VL  - 103
+SP  - 25
+EP  - 37
+DO  - 10.1016/j.eswa.2018.03.002
+UR  - https://doi.org/10.1016/j.eswa.2018.03.002
+ER  - 
+
+TY  - CONF
+AU  - Kingma, Diederik P.
+AU  - Ba, Jimmy
+PY  - 2015
+TI  - Adam: A method for stochastic optimization
+T2  - 3rd International Conference on Learning Representations (ICLR 2015)
+UR  - https://arxiv.org/abs/1412.6980
+N1  - arXiv:1412.6980
+ER  - 
+
+TY  - JOUR
+AU  - Konstantinidi, Eirini
+AU  - Skiadopoulos, George
+AU  - Tzagkaraki, Emilia
+PY  - 2008
+TI  - Can the evolution of implied volatility be forecasted? Evidence from European and US implied volatility indices
+JO  - Journal of Banking & Finance
+T2  - Journal of Banking & Finance
+VL  - 32
+IS  - 11
+SP  - 2401
+EP  - 2411
+DO  - 10.1016/j.jbankfin.2008.02.003
+UR  - https://doi.org/10.1016/j.jbankfin.2008.02.003
+ER  - 
+
+TY  - JOUR
+AU  - Kristjanpoller, Werner
+AU  - Fadic, Anton
+AU  - Minutolo, Marcel C.
+PY  - 2014
+TI  - Volatility forecast using hybrid neural network models
+JO  - Expert Systems with Applications
+T2  - Expert Systems with Applications
+VL  - 41
+IS  - 5
+SP  - 2437
+EP  - 2442
+DO  - 10.1016/j.eswa.2013.09.043
+UR  - https://doi.org/10.1016/j.eswa.2013.09.043
+ER  - 
+
+TY  - JOUR
+AU  - Lamoureux, Christopher G.
+AU  - Lastrapes, William D.
+PY  - 1990
+TI  - Persistence in variance, structural change, and the GARCH model
+JO  - Journal of Business & Economic Statistics
+T2  - Journal of Business & Economic Statistics
+VL  - 8
+IS  - 2
+SP  - 225
+EP  - 234
+DO  - 10.1080/07350015.1990.10509794
+UR  - https://doi.org/10.1080/07350015.1990.10509794
+ER  - 
+
+TY  - JOUR
+AU  - Liu, Qiang
+AU  - Guo, Shuxin
+AU  - Qiao, Gaoxiu
+PY  - 2015
+TI  - VIX forecasting and variance risk premium: A new GARCH approach
+JO  - North American Journal of Economics and Finance
+T2  - North American Journal of Economics and Finance
+VL  - 34
+SP  - 314
+EP  - 322
+DO  - 10.1016/j.najef.2015.10.001
+UR  - https://doi.org/10.1016/j.najef.2015.10.001
+ER  - 
+
+TY  - JOUR
+AU  - Ljung, G. M.
+AU  - Box, G. E. P.
+PY  - 1978
+TI  - On a measure of lack of fit in time series models
+JO  - Biometrika
+T2  - Biometrika
+VL  - 65
+IS  - 2
+SP  - 297
+EP  - 303
+DO  - 10.1093/biomet/65.2.297
+UR  - https://doi.org/10.1093/biomet/65.2.297
+ER  - 
+
+TY  - JOUR
+AU  - Nelson, Daniel B.
+PY  - 1991
+TI  - Conditional heteroskedasticity in asset returns: A new approach
+JO  - Econometrica
+T2  - Econometrica
+VL  - 59
+IS  - 2
+SP  - 347
+EP  - 370
+DO  - 10.2307/2938260
+UR  - https://doi.org/10.2307/2938260
+ER  - 
+
+TY  - JOUR
+AU  - Newey, Whitney K.
+AU  - West, Kenneth D.
+PY  - 1987
+TI  - A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix
+JO  - Econometrica
+T2  - Econometrica
+VL  - 55
+IS  - 3
+SP  - 703
+EP  - 708
+DO  - 10.2307/1913610
+UR  - https://doi.org/10.2307/1913610
+ER  - 
+
+TY  - JOUR
+AU  - Poon, Ser-Huang
+AU  - Granger, Clive W. J.
+PY  - 2003
+TI  - Forecasting volatility in financial markets: A review
+JO  - Journal of Economic Literature
+T2  - Journal of Economic Literature
+VL  - 41
+IS  - 2
+SP  - 478
+EP  - 539
+DO  - 10.1257/jel.41.2.478
+UR  - https://doi.org/10.1257/jel.41.2.478
+ER  - 
+
+TY  - JOUR
+AU  - Psaradellis, Ioannis
+AU  - Sermpinis, Georgios
+PY  - 2016
+TI  - Modelling and trading the U.S. implied volatility indices. Evidence from the VIX, VXN and VXD indices
+JO  - International Journal of Forecasting
+T2  - International Journal of Forecasting
+VL  - 32
+IS  - 4
+SP  - 1268
+EP  - 1283
+DO  - 10.1016/j.ijforecast.2016.05.004
+UR  - https://doi.org/10.1016/j.ijforecast.2016.05.004
+ER  - 
+
+TY  - JOUR
+AU  - Wen, Conghua
+AU  - Zhai, Jia
+AU  - Wang, Yinuo
+AU  - Cao, Yi
+PY  - 2024
+TI  - Implied volatility is (almost) past-dependent: Linear vs non-linear models
+JO  - International Review of Financial Analysis
+T2  - International Review of Financial Analysis
+VL  - 95
+SP  - 103406
+DO  - 10.1016/j.irfa.2024.103406
+UR  - https://doi.org/10.1016/j.irfa.2024.103406
+ER  - 
+
+TY  - JOUR
+AU  - Whaley, Robert E.
+PY  - 2000
+TI  - The investor fear gauge
+JO  - Journal of Portfolio Management
+T2  - Journal of Portfolio Management
+VL  - 26
+IS  - 3
+SP  - 12
+EP  - 17
+DO  - 10.3905/jpm.2000.319728
+UR  - https://doi.org/10.3905/jpm.2000.319728
+ER  - 
+
+TY  - JOUR
+AU  - Whaley, Robert E.
+PY  - 2009
+TI  - Understanding the VIX
+JO  - Journal of Portfolio Management
+T2  - Journal of Portfolio Management
+VL  - 35
+IS  - 3
+SP  - 98
+EP  - 105
+DO  - 10.3905/jpm.2009.35.3.098
+UR  - https://doi.org/10.3905/jpm.2009.35.3.098
+ER  - 

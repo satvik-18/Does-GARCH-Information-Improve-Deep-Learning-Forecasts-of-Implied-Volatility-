@@ -1,0 +1,718 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../stage2/figures/}{../stage3/figures/}{../stage4/figures/}{./}}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage{pgfgantt}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+\bibliographystyle{chicago}
+
+\captionsetup[figure]{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{0.2em}
+\renewcommand{\arraystretch}{1.05}
+\setlist{itemsep=1pt,topsep=2pt}
+
+\definecolor{done}{RGB}{46,125,90}
+\definecolor{plan}{RGB}{90,110,160}
+
+\begin{document}
+
+%======================================================================
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+{\large Mid-Semester Report\par}
+\vspace{1.0cm}
+{\LARGE\bfseries Does GARCH Information Improve Deep-Learning\\[0.2em]
+Forecasts of Implied Volatility?\par}
+\vspace{1.2cm}
+{\large Satvik Sharma\par}
+{2023B3A71081H\par}
+\vspace{0.8cm}
+{ECON F366\par}
+\vspace{0.3cm}
+{Supervisor: Prof. Shobhana Sikhawal\par}
+\vspace{0.3cm}
+{Department of Economics and Finance, BITS Pilani, Hyderabad Campus\par}
+\vspace{0.8cm}
+
+\vspace{1.4cm}
+\begin{minipage}{0.86\textwidth}
+\small
+\textbf{Abstract.}
+This project asks whether the conditional volatility of S\&P~500 returns, estimated by a
+GARCH model, carries information about the next day's VIX that the VIX's own history does
+not. Four of the planned stages are complete. A literature synthesis of the two base papers
+identified the gap: neither tests GARCH information against an own-history baseline. A
+2012--2026 dataset of 3,680 matched trading days was built from CBOE and S\&P~500 data, and a
+GARCH(1,1) was estimated and fully diagnosed. A baseline of five forecasting models---random
+walk, AR, HAR, Ridge and an LSTM---was built on past VIX alone under a strictly chronological,
+embargoed design; at the one-day horizon none is statistically distinguishable from the
+random walk under squared-error loss, and the LSTM's ranking is determined by its random seed.
+Finally, a leakage-free GARCH feature set was constructed from 14,720 daily re-estimations and
+shown to be exactly invariant to changes in future data. The remaining work adds these
+features to the baseline models and tests, with Diebold--Mariano tests, whether they improve
+forecasts at one-day and longer horizons.
+\end{minipage}
+\vfill
+\end{titlepage}
+
+\tableofcontents
+\vspace{0.6em}
+
+%======================================================================
+\section{Introduction}
+
+The VIX is the market's model-free estimate of expected S\&P~500 volatility over the next
+30 calendar days, backed out of index option prices. It is the underlying for a large futures
+and options market, a standard input to hedging and risk management, and the most widely
+followed gauge of market stress. Forecasting it is therefore of direct practical interest.
+
+Two very different kinds of volatility information are available on any given day. The VIX
+itself is \emph{implied}: forward-looking, priced by option traders, and containing a risk
+premium. GARCH conditional volatility is \emph{statistical}: backward-looking, estimated
+purely from the history of S\&P~500 returns. The two are closely related but not identical---in
+this sample the VIX lies above GARCH volatility on 87\% of days---and the gap between them is
+the variance risk premium studied by \citet{liu2015}.
+
+The literature establishes that the VIX is extraordinarily persistent and that its own past is
+very hard to beat as a predictor \citep{fernandes2014, wen2024}. It does not establish whether
+a model of the \emph{underlying} returns adds anything on top. That is the question this
+project addresses, using both classical econometric models and a deep-learning model (LSTM).
+
+%======================================================================
+\section{Objective and scope}
+
+\paragraph{Research question.} \emph{Does GARCH-estimated conditional volatility of S\&P~500
+returns add incremental out-of-sample predictive power for the VIX, beyond what is contained
+in the VIX's own history---and does a deep-learning model exploit that information better than
+standard linear benchmarks?}
+
+\paragraph{Hypotheses.} For each forecasting model $m$, let $m^{0}$ use past VIX only and
+$m^{G}$ additionally use leakage-free GARCH features. The null is equal predictive accuracy,
+\[
+H_0:\ \mathbb{E}\big[L(e^{0}_{t+1}) - L(e^{G}_{t+1})\big] = 0,
+\]
+against the one-sided alternative that $m^{G}$ has lower expected loss. The secondary question
+is whether the LSTM gains more from the GARCH input than the linear models do.
+
+\paragraph{Specific objectives.}
+\begin{enumerate}
+\item Synthesise the base literature and identify a testable gap (Stage~1).
+\item Build a clean, documented dataset and characterise the VIX and S\&P~500 returns,
+including a fully diagnosed GARCH model (Stage~2).
+\item Establish how well the VIX can be forecast from its own past alone, with random walk,
+AR, HAR, Ridge and LSTM models and formal significance tests (Stage~3).
+\item Construct GARCH volatility features that use only information available at each date
+(Stage~4).
+\item Add those features to the Ridge and LSTM models and test for incremental predictive power
+(Stage~5), then check robustness across horizons, GARCH specifications and estimation
+schemes (Stage~6).
+\end{enumerate}
+
+\paragraph{Scope.} \emph{In scope:} daily data, 3~January~2012 to 21~August~2026; the VIX
+index level (not the option surface); S\&P~500 price returns; GARCH-family models of the
+S\&P~500; one-day-ahead forecasts as the headline, with 5-, 10- and 22-day horizons as an
+extension; point forecasts evaluated by RMSE, MAE, out-of-sample $R^2$ and Diebold--Mariano
+tests. \emph{Out of scope:} intraday or realised-volatility data (e.g.\ 5-minute returns),
+macro-finance controls of the kind used by \citet{fernandes2014}, individual option implied
+volatilities \citep[the target of][]{wen2024}, trading-strategy evaluation, and density or
+interval forecasts. These are listed as possible future work in Section~\ref{sec:limits}.
+
+%======================================================================
+\section{Literature and research gap}
+
+\begin{table}[!htb]
+\centering\small
+\caption{The base papers and the additional GARCH reference.}\label{tab:lit}
+\begin{tabularx}{\textwidth}{lYYY}
+\toprule
+ & \citet{fernandes2014} & \citet{wen2024} & \citet{liu2015} \\
+\midrule
+Target & $\log(\mathrm{VIX})$ & Option IV per moneyness--maturity point & VIX \\
+Data & CBOE VIX 1992--2013, 5,807 obs. & SPX options 2012--22; SSE 50 ETF 2015--22 & S\&P~500, VIX \\
+Predictors & HAR lags 1/5/10/22/66 + macro-finance controls & Own lagged IV (5/10/20 days), moneyness, maturity & GARCH, GJR, Heston--Nandi \\
+Models & RW, ARX, HAR, HARX, AHARX, NNHARX & Lasso, Ridge, Elastic Net, XGBoost, DNN, LSTM--DNN & Risk-neutral GARCH VIX formula \\
+Design & Rolling 2,500-obs.\ window; $h = 1,5,10,22$ & Rolling 2-yr train / 1-yr test; $h=1$ & One-day-ahead \\
+Finding & HAR near-unbeatable at $h\le10$; nonlinear best at $h=22$ & Ridge best ($R^2\approx81\%$ SPX); DNN $\approx78\%$ & GARCH VIX 10--13\% below market after 2003: a variance risk premium \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The two base papers agree on the central fact: implied volatility is dominated by its own
+history, and neither macro-finance variables nor machine-learning complexity add much at short
+horizons. \citet{fernandes2014} trace this persistence to the construction of the index---a
+30-calendar-day forecast sampled daily, so consecutive values share most of their window.
+\citet{liu2015} show that a GARCH model of S\&P~500 returns produces a VIX-like quantity that
+differs systematically from the market VIX.
+
+\paragraph{The gap.} Neither base paper asks whether conditional volatility estimated from
+the \emph{underlying returns} adds information once the target's own history is controlled for.
+Both remain within the VIX's (or the option's) own past plus macro variables. This project
+replicates the own-history baseline and then tests the GARCH increment under a common,
+leakage-free design.
+
+%======================================================================
+\section{Data}
+
+\begin{itemize}
+\item \textbf{VIX:} CBOE's official daily history file (open, high, low, close). CBOE is the
+index's calculator and publishes it free, so it is authoritative.
+\item \textbf{S\&P~500:} daily closes of \texttt{\^{}GSPC} from Yahoo Finance, 1990--2026. CBOE
+does not publish S\&P~500 levels; price-only returns are what the GARCH requires.
+\item \textbf{Validation of the provider choice:} the Yahoo VIX was compared with CBOE's,
+replicating \citet[\S4.1]{liu2015}. The two agree to two decimals on 99.76\% of 3,681 common
+dates (correlation 0.99997), but nine days differ and Yahoo carries a bad print on
+6~February~2026 (20.37 against CBOE's 17.76).
+\item \textbf{Sample:} 3~January~2012 to 21~August~2026, \textbf{3,680 matched trading days}.
+Starting in 2012 matches the \citet{wen2024} SPX window and lies wholly after the 2003 VIX
+redefinition. The 32 dates on which CBOE reports a VIX but the NYSE was closed are dropped by
+the join; no values are imputed.
+\item \textbf{Returns:} $r_t = 100\,[\ln P_t - \ln P_{t-1}]$, computed on the full price
+history before truncation so no in-sample return is lost.
+\end{itemize}
+
+Over the sample the VIX averages 17.75 (median 16.18), with skewness $+2.86$, kurtosis 18.9 and
+a maximum of 82.69 on 16~March~2020. Daily returns have mean 0.049\%, standard deviation
+1.05\%, skewness $-0.64$ and kurtosis 19.3; Jarque--Bera rejects normality for both series.
+
+%======================================================================
+\section{Methodology}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+  node distance=0.32cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=1.25cm, text width=2.25cm, line width=0.6pt},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.6pt}]
+\node[box, draw=done, fill=done!10] (s1) {\textbf{Stage 1}\\Literature\\synthesis};
+\node[box, draw=done, fill=done!10, right=of s1] (s2) {\textbf{Stage 2}\\Data, diagnostics,\\GARCH(1,1)};
+\node[box, draw=done, fill=done!10, right=of s2] (s3) {\textbf{Stage 3}\\Own-history\\baseline};
+\node[box, draw=done, fill=done!10, right=of s3] (s4) {\textbf{Stage 4}\\Leakage-free\\GARCH features};
+\node[box, draw=plan, fill=plan!10, dashed, right=of s4] (s5) {\textbf{Stage 5}\\GARCH-augmented\\forecasts};
+\node[box, draw=plan, fill=plan!10, dashed, right=of s5] (s6) {\textbf{Stage 6}\\Robustness \&\\final report};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
+\draw[densely dotted, line width=0.8pt, red!70!black]
+  ($(s4.north east)!0.5!(s5.north west)+(0,0.35)$) -- ($(s4.south east)!0.5!(s5.south west)+(0,-0.35)$)
+  node[below, font=\scriptsize, red!70!black] {mid-semester};
+\end{tikzpicture}
+\caption{Project pipeline. Solid boxes are complete; dashed boxes are planned after the
+mid-semester evaluation.}\label{fig:pipeline}
+\end{figure}
+
+The project is organised in stages, each set by the supervisor with a written brief,
+delivered as an executed notebook, figures and a short report, and approved before the next
+begins (Figure~\ref{fig:pipeline}).
+
+\subsection{GARCH model of S\&P~500 returns}
+
+Returns follow a constant-mean GARCH(1,1) \citep{bollerslev1986},
+\[
+r_t = \mu + \varepsilon_t,\quad \varepsilon_t = \sigma_t z_t,\qquad
+\sigma^2_t = \omega + \alpha\,\varepsilon^2_{t-1} + \beta\,\sigma^2_{t-1},
+\]
+with $z_t$ either standard normal or unit-variance Student-$t$. The Student-$t$ is carried
+forward as the primary specification on the basis of BIC and the post-estimation diagnostics
+(Section~\ref{sec:s2}). Two volatility measures are formed, both in annualised VIX points: the
+one-day measure $\mathrm{GARCHVOL}_{t,1} = \sqrt{252}\,\hat\sigma_{t+1|t}$, and a 22-day measure
+matching the VIX's 30-calendar-day window,
+\[
+\mathrm{GARCHVOL}_{t,22} = \sqrt{\frac{252}{22}\sum_{h=1}^{22} E_t\,\sigma^2_{t+h}},\qquad
+E_t\sigma^2_{t+h} = \bar\sigma^2 + (\alpha+\beta)^{h-1}\big(\hat\sigma^2_{t+1|t}-\bar\sigma^2\big),
+\]
+where $\bar\sigma^2 = \omega/(1-\alpha-\beta)$ is the long-run variance.
+
+\subsection{Forecasting design}
+
+\begin{itemize}
+\item \textbf{Target and features.} The target is $\mathrm{VIX}_{t+1}$ in levels; the baseline
+feature vector is the 21 values $\mathrm{VIX}_t,\dots,\mathrm{VIX}_{t-20}$, giving 3,659
+supervised observations. Lookbacks of 5 and 10 days are compared as a robustness check.
+\item \textbf{Chronological split.} Training, validation and test blocks in a 70/15/15
+proportion, in time order and never shuffled. Hyperparameters are chosen on validation only,
+and the test block is evaluated once.
+\item \textbf{Embargo.} Because consecutive windows overlap in 20 of 21 values, the first
+$L-1+H = 21$ observations of the validation and test blocks are discarded, so no input window
+or target straddles a boundary. Neither base paper does this; it is a deliberate
+strengthening. Final blocks: 2,561 / 528 / 528 observations, with test targets from
+16~July~2024 to 21~August~2026.
+\item \textbf{Scaling.} One global mean and standard deviation, estimated on the training
+block only, applied to all 21 lag columns (they are the same variable shifted in time).
+\item \textbf{No refitting.} Models are estimated once on the training block and held fixed.
+This keeps the LSTM (whose early stopping consumes the validation block) comparable with the
+others, and places the significance tests in the \citet{giacomini2006} framework.
+\end{itemize}
+
+\subsection{Models}
+
+\begin{itemize}
+\item \textbf{Random walk (RW):} $\hat y_{t+1} = \mathrm{VIX}_t$, driftless, since the ADF test
+rejects a unit root and a drift implies unbounded trend.
+\item \textbf{Autoregression (AR$(p)$):} OLS on the last $p$ lags, $p$ chosen on validation.
+\item \textbf{HAR} \citep{corsi2009}: daily, weekly (5-day) and monthly (21-day) averages of
+past VIX, capturing traders operating at different horizons with only three slopes.
+\item \textbf{Ridge:} all 21 lags with an L2 penalty chosen on validation, following
+\citet{wen2024}, whose best model it is.
+\item \textbf{LSTM} \citep{hochreiter1997}: one layer of 32 hidden units and a linear head
+(4,513 parameters), PyTorch on CPU; Adam ($10^{-3}$), batch 64, gradient clipping, early
+stopping on validation. Input shape (batch, 21, 1), becoming (batch, 21, $k$) once GARCH
+features are added. Because results depend on random initialisation, it is run over several
+seeds and reported as a distribution.
+\end{itemize}
+
+\subsection{Evaluation}
+
+For test errors $e_t = y_t - \hat y_t$ over $T$ days: RMSE, MAE, and two out-of-sample $R^2$s,
+\[
+R^2_{OS,\,\bar y} = 1 - \frac{\sum_t e_t^2}{\sum_t (y_t - \bar y_{\text{train}})^2}
+\quad\text{\citep{campbell2008}},\qquad
+R^2_{OS,\,RW} = 1 - \frac{\sum_t e_t^2}{\sum_t e_{RW,t}^2}.
+\]
+The first is conventional; the second is far more demanding for a persistent series and is
+reported alongside it. Pairs of models are compared with the Diebold--Mariano test
+\citep{diebold1995}: for the loss differential $d_t = L(e_{1t}) - L(e_{2t})$,
+\[
+\mathrm{DM} = \frac{\bar d}{\sqrt{\widehat{\mathrm{LRV}}(d)/T}},
+\]
+with a Newey--West long-run variance, the \citet{harvey1997} small-sample correction and
+$t_{T-1}$ critical values, under both squared and absolute loss. Performance is also split by
+regime (VIX above or below 25).
+
+\subsection{Leakage-free GARCH features}
+
+A GARCH estimated once on the full sample assigns to a 2013 date a value filtered with
+parameters partly fitted to the 2020 crash, so it cannot be used as a forecasting input. Stage~4
+therefore re-estimates the model \emph{every trading day} on returns up to and including day
+$t$, with a cold start each day, and records $\hat\sigma_{t+1|t}$, $\mathrm{GARCHVOL}_{t,1}$ and
+$\mathrm{GARCHVOL}_{t,22}$. Four specifications are produced---rolling 2,500-day window (the
+\citealp{fernandes2014} window) or expanding window from 1990, each with Student-$t$ or Gaussian
+innovations---with rolling Student-$t$ fixed in advance as primary. The S\&P~500 is 16:00~ET
+and the VIX 16:15~ET, so $r_t$ is genuinely known when $\mathrm{VIX}_t$ is recorded.
+
+The leakage check is direct: if the value at date $t^*$ uses nothing after $t^*$, then
+replacing all later returns---by a bootstrap resample or by extreme artificial noise with a
+$-20\%$ crash---must leave it unchanged.
+
+%======================================================================
+\section{Work completed so far}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Stage status at mid-semester.}\label{tab:status}
+\begin{tabularx}{\textwidth}{llY}
+\toprule
+Stage & Completed & Deliverables \\
+\midrule
+1. Literature synthesis & Aug 2026 & Concept note comparing the base papers; research gap \\
+2. Data and GARCH & 4--5 Sep 2026 & Dataset, 68-cell notebook, 9 figures, report; supervisor-requested residual diagnostics added \\
+3. Baseline forecasting & 18--19 Sep 2026 & Notebook, 3 figures, result tables, report; approved 24 Sep \\
+4. Leakage-free GARCH features & 24--27 Sep 2026 & Notebook, feature CSVs (3,680 rows $\times$ 4 specifications), parameter paths, 3 figures, report; approved 29 Sep \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Stage 1: Literature synthesis}
+The two base papers were read in detail against a common set of questions (target, data,
+predictors, models, in- and out-of-sample design, horizons, accuracy measures, findings) and
+summarised in a comparison table and concept note. The synthesis produced the research gap in
+Section~3 and fixed the evaluation framework: out-of-sample $R^2$, RMSE and Diebold--Mariano
+tests. \citet{liu2015} was added during Stage~2 as the reference for data sources and the
+GARCH--VIX premium.
+
+\subsection{Stage 2: Data, time-series properties and GARCH}\label{sec:s2}
+
+\begin{itemize}
+\item \textbf{Stationary but highly persistent VIX.} ADF rejects a unit root ($-5.56$,
+$p = 1.5\times10^{-6}$), yet the autocorrelation is 0.961 at lag 1, 0.563 at lag 22 and is
+significant at every lag to 250.
+\item \textbf{Volatility clustering in returns.} Ljung--Box $Q(10)$ is 236 on returns but 3,955
+on squared returns; ARCH-LM(5) $=1{,}109$. A GARCH model is clearly warranted.
+\item \textbf{GARCH(1,1) estimates.} Table~\ref{tab:garch}. The Student-$t$ is preferred by BIC
+(9,019 against 9,247).
+\item \textbf{Diagnostics} (added at the supervisor's request). On standardised residuals, the
+ARCH-LM statistic falls from 1,109 to 6.07 ($p = 0.30$) and Ljung--Box on squared residuals to
+11.19 ($p=0.19$): the variance equation removes the clustering. Skewness ($-0.65$) survives,
+pointing to an asymmetric model (GJR or EGARCH) as a natural extension.
+\item \textbf{GARCH volatility versus VIX.} Correlation 0.833 in levels but $-0.007$ in daily
+changes. The VIX exceeds GARCH volatility on 86.7\% of days, by 3.19 points on average (22\% of
+the GARCH mean)---the variance risk premium. This is larger than the 10--13\% post-2003
+figure of \citet{liu2015}, although they compare a GARCH \emph{forecast of the VIX} rather
+than conditional volatility, so the two are not directly comparable. The relationship varies across sub-periods (level correlation 0.66 to 0.89).
+\end{itemize}
+
+\begin{table}[!htb]
+\centering\small
+\caption{GARCH(1,1) estimated on 2012--2026 S\&P~500 returns (Stage~2, full sample; $t$-statistics in parentheses).}\label{tab:garch}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Innovations & $\omega$ & $\alpha$ & $\beta$ & $\alpha+\beta$ & $\nu$ & Half-life (days) & BIC \\
+\midrule
+Gaussian & 0.0431 (4.63) & 0.1666 (7.24) & 0.7907 (30.92) & 0.9573 & --- & 15.9 & 9,247 \\
+Student-$t$ & 0.0275 & 0.1668 & 0.8172 & 0.9839 & 5.48 & 42.7 & 9,019 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{fig6_vix_vs_garch.png}
+\caption{VIX against annualised GARCH(1,1) conditional volatility, 2012--2026 (Stage~2).
+The VIX sits above GARCH volatility most of the time; GARCH overshoots after extreme single-day
+returns, most visibly in March 2020.}\label{fig:overlay}
+\end{figure}
+
+\subsection{Stage 3: Baseline VIX forecasting from past VIX alone}
+
+Stage~3 was implemented in Google Colab following the design in Section~5.2. Table~\ref{tab:main} gives the headline results.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Out-of-sample one-day-ahead forecasts, 528 test days (16~July~2024 -- 21~August~2026).
+RMSE and MAE in VIX points. DM is against the random walk under squared-error loss (negative
+favours the model). LSTM: forecast averaged over five seeds; the best single seed is also shown.}
+\label{tab:main}
+\begin{tabular}{lrrrrl}
+\toprule
+Model & RMSE & MAE & $R^2_{OS,\,\bar y}$ & $R^2_{OS,\,RW}$ & DM vs.\ RW \\
+\midrule
+Random walk        & 2.1765 & 1.2579 & 0.7860 & 0      & benchmark \\
+AR(1)              & 2.1441 & 1.2324 & 0.7924 & 0.030  & $-1.35$ ($p = 0.178$) \\
+HAR                & 2.1374 & 1.2379 & 0.7937 & 0.036  & $-0.83$ ($p = 0.405$) \\
+Ridge              & 2.1696 & 1.2671 & 0.7874 & 0.006  & $-0.13$ ($p = 0.893$) \\
+LSTM (5-seed avg.) & 2.1837 & 1.2395 & 0.7846 & $-0.007$ & $+0.15$ ($p = 0.885$) \\
+LSTM (best seed)   & 2.1189 & 1.2226 & 0.7972 & 0.052  & $-0.91$ ($p = 0.362$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings.}
+\begin{enumerate}
+\item \textbf{Persistence explains almost everything.} Every model reaches $R^2_{OS}\approx0.79$
+against the training mean, but only 0--5\% against the random walk. Under squared loss no model
+is significantly better than the random walk, and no pair of models differs significantly
+(smallest pairwise $p = 0.110$).
+\item \textbf{Under absolute loss the AR(1) does beat the random walk} ($\mathrm{DM}=-3.65$,
+$p=0.0003$). Squared loss is dominated by 38 stress days (VIX $>25$) on which every model is
+about 4.5 times less accurate; absolute loss picks up the small, steady edge that mean reversion
+gives on the other 490.
+\item \textbf{The LSTM does not beat the benchmarks.} Individual seeds range from 2.119 to
+2.274 RMSE---a spread four times that between the linear models---and validation performance is
+negatively rank-correlated with test performance across seeds ($\rho = -0.60$). A DM test
+between two seeds of the \emph{same} network gives $p = 0.057$, smaller than any comparison
+between distinct models.
+\item \textbf{Ridge trails a one-lag AR}, reversing \citet{wen2024}. The cause is structural: L2
+shrinks but never removes lags, so the AR(1) is not reachable within the Ridge family.
+\item \textbf{Internal consistency.} The implied long-run VIX level agrees across AR (17.285),
+HAR (17.289) and the training mean (17.259), and the AR half-life (19.4 days) is close to the
+Stage~2 GARCH half-life (15.9 days).
+\item \textbf{Robustness.} Results are similar with 5- and 10-day lookbacks, in logs (every model
+improves, ranking unchanged), and under purged forward-chaining cross-validation.
+\end{enumerate}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{fig2_cumulative.png}
+\caption{Cumulative squared-error advantage over the random walk (Stage~3). The advantage is
+earned almost entirely at the August~2024 spike and the April~2025 sell-off, and it comes from
+reverting \emph{after} a spike, not anticipating it.}\label{fig:cum}
+\end{figure}
+
+\subsection{Stage 4: Leakage-free GARCH feature set}
+
+\begin{itemize}
+\item \textbf{Scale.} 3,680 dates $\times$ 4 specifications $=$ 14,720 separately estimated
+GARCH models, all converged. The S\&P~500 history from 1990 gives every rolling window a full
+2,500 returns from the first sample date, so no observation is lost.
+\item \textbf{Verification.} The last estimation date equals the row date in every case;
+hand-computed recursions match the software to $10^{-14}$; and in the leakage test (12 dates
+$\times$ 2 alternative futures $\times$ 4 specifications $= 96$ comparisons) the feature changed
+by \emph{exactly zero}. The same test applied to a full-sample GARCH moves the value by 1.30 VIX
+points on average and up to 4.32.
+\item \textbf{Size of the leak avoided.} The full-sample and real-time one-day measures correlate
+above 0.99 but differ by up to 7.79 VIX points on individual crisis days in the training block.
+\item \textbf{Parameter instability.} Re-estimated daily, $\alpha$ ranges 0.08--0.22, $\beta$
+0.76--0.92 and $\nu$ 4.7--8.3. The rolling Student-$t$ reaches the integrated (IGARCH) boundary
+$\alpha+\beta>0.999$ on 460 days (12.5\%), making the 22-day measure specification-dependent.
+\item \textbf{The two horizons.} On the training block the 22-day measure exceeds the one-day
+measure on 95\% of days and narrows the average gap to the VIX from 2.77 to 1.53 points. All
+eight features correlate 0.86--0.88 with $\mathrm{VIX}_t$---so much of their information is
+already in the baseline, which is exactly what Stage~5 must test.
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{fig2_features_vs_vix.png}
+\caption{Stage~4 output. Top: the leakage-free one-day and 22-day GARCH features (rolling
+Student-$t$) against the VIX. Bottom: full-sample minus real-time one-day feature---the
+information a naive full-sample GARCH would have leaked.}\label{fig:features}
+\end{figure}
+
+\subsection{What the results so far imply}
+
+The baseline is saturated by very simple models: added \emph{structure}---long memory,
+regularisation, nonlinearity---buys nothing at the one-day horizon. This sharpens the project's
+question rather than weakening it. If a GARCH-augmented model improves on its own-history
+counterpart, the gain can be attributed to the \emph{information} in the GARCH feature, not to
+extra model capacity. It also sets a high bar: any improvement must exceed the LSTM's seed
+variability and survive a DM test.
+
+%======================================================================
+\section{Plan of work after the mid-semester}
+
+\subsection{Stage 5: Does GARCH add information beyond past VIX?}
+
+Stage~5 follows the supervisor's brief of 29~September~2026 and answers the project's main
+question directly: \emph{does GARCH provide additional predictive information beyond past
+VIX?} The design is a set of controlled pairs. Each model is estimated twice---once on past
+VIX alone and once on past VIX plus the GARCH variable---with everything else held fixed, so
+any difference in accuracy can be attributed to the GARCH input and nothing else.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Stage~5 models. $G_{t}$ denotes the leakage-free GARCH variable at the close of day
+$t$ (Stage~4); its lags are formed by shifting the stored column.}\label{tab:aug}
+\begin{tabularx}{\textwidth}{llY}
+\toprule
+Model & Specification & Inputs \\
+\midrule
+HAR (reference) & $\mathrm{HAR}(\text{past VIX}) \rightarrow \mathrm{VIX}_{t+1}$ & Daily, weekly, monthly VIX averages; best Stage~3 linear model \\
+Ridge & $\mathrm{Ridge}(\text{past VIX}) \rightarrow \mathrm{VIX}_{t+1}$ & $\mathrm{VIX}_t,\dots,\mathrm{VIX}_{t-20}$ (21 features) \\
+Ridge + GARCH & $\mathrm{Ridge}(\text{past VIX} + \text{GARCH}) \rightarrow \mathrm{VIX}_{t+1}$ & The same 21 VIX lags plus $G_t,\dots,G_{t-20}$ (42 features) \\
+LSTM (Model 1) & $\mathrm{LSTM}(\text{past VIX}) \rightarrow \mathrm{VIX}_{t+1}$ & Sequence of shape (batch, 21, 1) \\
+GARCH-LSTM (Model 2) & $\mathrm{LSTM}(\text{past VIX} + \text{GARCH}) \rightarrow \mathrm{VIX}_{t+1}$ & Sequence of shape (batch, 21, 2): $(\mathrm{VIX}_{t-j},\,G_{t-j})$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{What is held identical.} Within each pair, only the GARCH input changes:
+\begin{itemize}
+\item \textbf{Architecture.} One LSTM layer of 32 hidden units and a linear head in both
+models; only the input dimension changes, from 1 to 2 (4,513 to 4,641 parameters).
+\item \textbf{Sample periods.} The Stage~3 training, validation and test blocks (2,561 / 528 /
+528 observations) with the same 21-observation embargo, so all models are scored on the same
+528 test days (16~July~2024 to 21~August~2026).
+\item \textbf{Tuning procedure.} Ridge's penalty is chosen on the validation block over the
+same logarithmic grid for both Ridge models. Both LSTMs use Adam ($10^{-3}$), batch size 64,
+gradient clipping and early stopping on the validation block, restoring the best epoch.
+\item \textbf{Loss function.} Mean squared error in training for every model.
+\item \textbf{Scaling.} VIX uses the Stage~3 training mean and standard deviation; the GARCH
+variable is scaled by its own training-block mean and standard deviation.
+\item \textbf{Random seeds.} The two LSTMs are trained with the \emph{same} seeds (at least
+ten), so each per-seed difference isolates the GARCH input from initialisation noise, which
+Stage~3 showed to be large.
+\end{itemize}
+
+\paragraph{The GARCH variable.} $G_t$ is taken from the Stage~4 feature set, with the
+rolling Student-$t$ specification as the default. The choice between the one-day and 22-day
+measures (and among the four specifications) is made on the validation block using Ridge +
+GARCH, which is deterministic, so the choice is not driven by LSTM seed noise. The same
+variable is then used in the GARCH-LSTM. The test block is used once.
+
+\paragraph{Evaluation.} All five models are compared on RMSE, MAE, out-of-sample $R^2$ (against
+the training mean and against the random walk) and Diebold--Mariano tests with the
+\citet{harvey1997} correction, under squared and absolute loss. The two tests that answer the
+question are \emph{Ridge + GARCH vs.\ Ridge} and \emph{GARCH-LSTM vs.\ LSTM}. Each model is
+also tested against HAR. For the LSTMs, the DM test is applied to the seed-averaged forecasts,
+alongside the distribution of per-seed paired differences in RMSE. Because Ridge is nested in
+Ridge + GARCH, the \citet{clark2007} test is reported as a check. Table~\ref{tab:s5} is the
+deliverable.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Stage~5 results table (to be completed). DM tests: GARCH models against their
+no-GARCH counterparts; HAR, Ridge and LSTM against the random walk.}\label{tab:s5}
+\begin{tabular}{lcrrrl}
+\toprule
+Model & GARCH? & RMSE & MAE & OOS $R^2$ & DM test \\
+\midrule
+HAR           & No  & & & & \\
+Ridge         & No  & & & & \\
+Ridge + GARCH & Yes & & & & \\
+LSTM          & No  & & & & \\
+LSTM + GARCH  & Yes & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading the result.} The two pairs together separate information from model
+capacity. If GARCH improves both Ridge and the LSTM, the information is real and does not
+depend on deep learning. If it improves only the LSTM, the information enters nonlinearly. If
+it improves only Ridge, the LSTM is failing to use information that is there. If it improves
+neither, the VIX's own history already absorbs what GARCH knows. Stage~5 ends with an explicit
+answer to the main question.
+
+\subsection{Stage 6: Extensions and robustness}
+
+\begin{enumerate}
+\item \textbf{Longer horizons} ($h = 5, 10, 22$), with direct forecasts and matching embargoes.
+Theory and \citet{fernandes2014} both predict that differences between models, and any GARCH
+contribution, should be easier to detect as the horizon grows.
+\item \textbf{Asymmetric GARCH.} GJR \citep{glosten1993} or EGARCH \citep{nelson1991} with
+skewed-$t$ innovations as a fifth specification, motivated by the residual skewness in Stage~2
+and the IGARCH boundary behaviour in Stage~4.
+\item \textbf{Rolling re-estimation of the forecasting models}, as in both base papers, to
+check that the fixed-window conclusions carry over.
+\item \textbf{Log specification} of the target, which improved every Stage~3 model.
+\item \textbf{Multiple-model inference}, e.g.\ a model confidence set \citep{hansen2011}, if the
+number of pairwise comparisons becomes large.
+\end{enumerate}
+Items 1 and 2 are the priority; 3--5 will be done as time allows.
+
+\subsection{Timeline}
+
+\begin{figure}[!htb]
+\centering
+\begin{ganttchart}[
+  x unit=0.95cm, y unit chart=0.55cm, hgrid, vgrid={*1{dotted}},
+  title height=1, bar height=0.55,
+  bar/.append style={fill=plan!35, draw=plan},
+  milestone/.append style={fill=red!70!black, draw=red!70!black},
+  group/.append style={fill=plan!80},
+  title label font=\scriptsize, bar label font=\footnotesize, milestone label font=\footnotesize
+]{1}{9}
+\gantttitle{Week (from 1 October 2026)}{9} \\
+\gantttitlelist{1,...,9}{1} \\
+\ganttbar{Stage 5a: Ridge vs.\ Ridge + GARCH}{1}{2} \\
+\ganttbar{Stage 5b: LSTM vs.\ GARCH-LSTM}{2}{4} \\
+\ganttbar{Stage 5 report, supervisor review}{4}{5} \\
+\ganttbar{Stage 6: horizons $h=5,10,22$}{5}{6} \\
+\ganttbar{Stage 6: asymmetric GARCH, robustness}{6}{7} \\
+\ganttbar{Final report and presentation}{7}{9} \\
+\ganttmilestone{Final submission}{9}
+\end{ganttchart}
+\caption{Tentative schedule in weeks from 1~October~2026. Dates will be adjusted to the
+supervisor's stage briefs and the end-semester deadline.}\label{fig:gantt}
+\end{figure}
+
+\subsection{Expected outcomes}
+Given how saturated the one-day baseline is and how strongly the GARCH features correlate with
+$\mathrm{VIX}_t$, the prior expectation is a small or statistically insignificant gain at $h=1$,
+with a better chance of a detectable improvement at longer horizons and in high-volatility
+regimes. Either result answers the research question, provided the test is clean: a significant
+gain would show that return-based volatility carries information not priced into the VIX; a
+null would show that the VIX's own history already absorbs it.
+
+%======================================================================
+\section{Risks, limitations and mitigation}\label{sec:limits}
+
+\begin{table}[H]
+\centering\small
+\caption{Main risks and how they are handled.}\label{tab:risks}
+\begin{tabularx}{\textwidth}{YY}
+\toprule
+Risk or limitation & Mitigation \\
+\midrule
+One 528-day test window; stress conclusions rest on 38 days & Report by regime; forward-chaining cross-validation; longer horizons as a second test \\
+LSTM results dominated by seed noise & Paired seeds, $\ge 10$ runs, distributions not single numbers \\
+Validation block (2022--24) is calm and unrepresentative & Purged forward-chaining CV already implemented in Stage~3 \\
+Eight candidate GARCH features invite data mining & Choose on validation only; single test evaluation; report all eight on validation \\
+IGARCH boundary makes the 22-day feature specification-dependent & Gaussian and expanding-window alternatives already built; asymmetric GARCH planned \\
+Nested model comparisons & Fixed-estimation (Giacomini--White) design; Clark--West as a check \\
+Univariate information set; no realised volatility or macro controls & Stated as out of scope; listed as future work \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Reproducibility and project organisation}
+
+All work is in a Git repository with one folder per stage (\texttt{stage2/},
+\texttt{stage3/}, \texttt{stage4/}), each holding an executed notebook, figures, data outputs
+and a \LaTeX{} report. Notebooks run in Google Colab; every random process is seeded and
+library versions are recorded. Verification is built into the workflow: assertions after every
+data transform (these caught five alignment and copy-paste bugs during Stage~3), a leakage-detector
+check on scaled test data, sanity identities (e.g.\ random-walk RMSE must approximately equal the standard deviation
+of daily VIX changes), and an independent re-derivation of every number quoted in each report
+before submission.
+
+%======================================================================
+\section{Decisions requested from the supervisor}
+
+\begin{enumerate}
+\item Which out-of-sample $R^2$ should be primary: against the training mean or against the
+random walk? They give very different impressions of the same results.
+\item Fixed estimation sample (current) or rolling window as in the base papers?
+\item Rolling or expanding GARCH window as the headline specification, or leave the choice to
+the validation block?
+\item Should an asymmetric GARCH (GJR/EGARCH, skewed-$t$) be added before Stage~5, or as a
+Stage~6 robustness check?
+\item Are horizons beyond one day within scope for the final report?
+\end{enumerate}
+
+%======================================================================
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1pt}
+\small
+
+\bibitem[Bollerslev(1986)]{bollerslev1986}
+Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity.
+\emph{Journal of Econometrics} 31(3), 307--327.
+
+\bibitem[Campbell and Thompson(2008)]{campbell2008}
+Campbell, J.~Y. and S.~B. Thompson (2008). Predicting excess stock returns out of sample: Can
+anything beat the historical average? \emph{Review of Financial Studies} 21(4), 1509--1531.
+
+\bibitem[Clark and West(2007)]{clark2007}
+Clark, T.~E. and K.~D. West (2007). Approximately normal tests for equal predictive accuracy in
+nested models. \emph{Journal of Econometrics} 138(1), 291--311.
+
+\bibitem[Corsi(2009)]{corsi2009}
+Corsi, F. (2009). A simple approximate long-memory model of realized volatility. \emph{Journal
+of Financial Econometrics} 7(2), 174--196.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Diebold, F.~X. and R.~S. Mariano (1995). Comparing predictive accuracy. \emph{Journal of
+Business \& Economic Statistics} 13(3), 253--263.
+
+\bibitem[Fernandes et~al.(2014)]{fernandes2014}
+Fernandes, M., M.~C. Medeiros, and M.~Scharth (2014). Modeling and predicting the CBOE market
+volatility index. \emph{Journal of Banking \& Finance} 40, 1--10.
+
+\bibitem[Giacomini and White(2006)]{giacomini2006}
+Giacomini, R. and H.~White (2006). Tests of conditional predictive ability.
+\emph{Econometrica} 74(6), 1545--1578.
+
+\bibitem[Glosten et~al.(1993)]{glosten1993}
+Glosten, L.~R., R.~Jagannathan, and D.~E. Runkle (1993). On the relation between the expected
+value and the volatility of the nominal excess return on stocks. \emph{Journal of Finance}
+48(5), 1779--1801.
+
+\bibitem[Hansen et~al.(2011)]{hansen2011}
+Hansen, P.~R., A.~Lunde, and J.~M. Nason (2011). The model confidence set.
+\emph{Econometrica} 79(2), 453--497.
+
+\bibitem[Harvey et~al.(1997)]{harvey1997}
+Harvey, D., S.~Leybourne, and P.~Newbold (1997). Testing the equality of prediction mean
+squared errors. \emph{International Journal of Forecasting} 13(2), 281--291.
+
+\bibitem[Hochreiter and Schmidhuber(1997)]{hochreiter1997}
+Hochreiter, S. and J.~Schmidhuber (1997). Long short-term memory. \emph{Neural Computation}
+9(8), 1735--1780.
+
+\bibitem[Liu et~al.(2015)]{liu2015}
+Liu, Q., S.~Guo, and G.~Qiao (2015). VIX forecasting and variance risk premium: A new GARCH
+approach. \emph{North American Journal of Economics and Finance} 34, 314--322.
+
+\bibitem[Nelson(1991)]{nelson1991}
+Nelson, D.~B. (1991). Conditional heteroskedasticity in asset returns: A new approach.
+\emph{Econometrica} 59(2), 347--370.
+
+\bibitem[Wen et~al.(2024)]{wen2024}
+Wen, D., J.~Zhai, Y.~Wang, and X.~Cao (2024). Forecasting implied volatility with machine
+learning. \emph{International Review of Financial Analysis} 95, 103406.
+
+\end{thebibliography}
+
+\end{document}

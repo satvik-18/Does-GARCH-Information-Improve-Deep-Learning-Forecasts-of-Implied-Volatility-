@@ -1,0 +1,9 @@
+Model,Inputs,GARCH?,RMSE,MAE,OOS R2,DM test (MSE loss)
+HAR,Past VIX,No,2.1374,1.2379,0.7937,vs RW: -0.83 (p = 0.405)
+HAR,Past VIX + G_t,Yes,2.1368,1.2372,0.7938,vs HAR (past VIX): -0.40 (p = 0.690)
+Ridge,Past VIX,No,2.1696,1.2671,0.7874,vs RW: -0.13 (p = 0.893)
+Ridge,Past VIX + G_t,Yes,2.1689,1.2667,0.7875,vs Ridge (past VIX): -0.36 (p = 0.716)
+Ridge,Past VIX + G_t ... G_t-20,Yes,2.1522,1.2729,0.7908,vs Ridge (past VIX): -0.65 (p = 0.513)
+LSTM,Past VIX,No,2.1844,1.243,0.7845,vs RW: +0.16 (p = 0.874)
+LSTM,Past VIX + G_t,Yes,2.464,1.3509,0.7258,vs LSTM (past VIX): +2.00 (p = 0.046)*
+LSTM,Past VIX + G_t ... G_t-20,Yes,2.309,1.2997,0.7592,vs LSTM (past VIX): +1.56 (p = 0.118)

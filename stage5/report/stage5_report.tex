@@ -1,0 +1,278 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{./figures/}{./}}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+
+\captionsetup[figure]{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{font=small,labelfont=bf,skip=4pt}
+\setlength{\parskip}{0.2em}
+\renewcommand{\arraystretch}{1.05}
+
+\title{\vspace{-1.4cm}\textbf{Stage 5: Does GARCH Information Improve VIX Forecasts?}\\[0.3em]
+\large Does GARCH Information Improve Deep-Learning Forecasts of Implied Volatility?}
+\author{Satvik Sharma}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.8em}
+
+\section{Objective and answer}
+
+Stage~5 tests whether a GARCH volatility estimate of S\&P~500 returns carries information about
+tomorrow's VIX \emph{beyond what is already in the VIX's own past}. Each model is estimated on
+past VIX alone and on past VIX plus the leakage-free GARCH variable $G$ from Stage~4, first with
+the current value only ($G_t$) and then with 21 lags ($G_t,\dots,G_{t-20}$). Everything else is
+held fixed.
+
+\textbf{Answer: at $h=1$, symmetric GARCH(1,1) does not significantly improve forecasts beyond
+past VIX.} No GARCH model is significantly more accurate than the same model on past VIX
+(Table~\ref{tab:main}). The parsimonious specification, past VIX + $G_t$, gives the same answer as
+the 21-lag one: $G_t$ changes HAR and Ridge RMSE by less than 0.001, and it makes the LSTM
+significantly \emph{worse}. The LSTM losses come from one episode, April~2025, in which a
+symmetric GARCH read a $+9.5\%$ relief rally as extreme risk while the VIX collapsed
+(Section~\ref{sec:april}).
+
+\section{Design}
+
+\begin{table}[H]
+\centering\small
+\caption{Models. Target: $\mathrm{VIX}_{t+1}$ in levels. $G_t$ is the one-day, expanding-window
+Student-$t$ GARCH(1,1) volatility at the close of day $t$, estimated on returns up to day $t$
+only.}\label{tab:models}
+\begin{tabular}{lll}
+\toprule
+Model & Inputs & Tuning \\
+\midrule
+HAR / HAR + $G_t$ & $\mathrm{VIX}_t$, 5- and 21-day averages (+ $G_t$) & none (OLS) \\
+Ridge & $\mathrm{VIX}_{t},\dots,\mathrm{VIX}_{t-20}$ (21 features) & $\alpha$ on validation ($10^{-4}$--$10^{4}$ grid) \\
+Ridge + $G_t$ & the 21 VIX lags and $G_t$ (22) & the same grid and rule \\
+Ridge + 21 GARCH lags & the 21 VIX lags and $G_t,\dots,G_{t-20}$ (42) & the same grid and rule \\
+LSTM (Model 1) & sequence $(\mathrm{VIX}_{t-j})_{j=20}^{0}$, shape (21, 1) & early stopping \\
+LSTM + $G_t$ & sequence $(\mathrm{VIX}_{t-j},\,G_t)_{j=20}^{0}$, shape (21, 2) & the same rule \\
+LSTM + 21 lags (Model 2) & sequence $(\mathrm{VIX}_{t-j},\,G_{t-j})_{j=20}^{0}$, shape (21, 2) & the same rule \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What is held identical.} \emph{Architecture:} one LSTM layer of 32 units and a linear
+head; only the input width changes (4,513 parameters with one channel, 4,641 with two). The two
+GARCH-LSTMs are the same network; one receives $G_t$ at every step, the other $G_{t-j}$.
+\emph{Samples:} the Stage~3 blocks (2,561 / 528 / 528 observations, 21-observation embargo); the
+test block runs from 16~July~2024 to 21~August~2026. \emph{Tuning:} the same Ridge grid and
+selection rule; for every LSTM, Adam ($10^{-3}$), batch 64, gradient clipping at 1, up to 300
+epochs, early stopping with patience 25. \emph{Loss:} MSE throughout. \emph{Seeds:} every LSTM
+is trained on the same ten seeds with the same batch order, so each per-seed difference isolates
+the GARCH input.
+
+\paragraph{GARCH variable.} Stage~4 provides eight candidates (one-day or 22-day measure; rolling
+or expanding window; Student-$t$ or Gaussian). One was chosen on the validation block, before
+any LSTM was trained; the result does not depend on the choice (Appendix~\ref{app:checks}).
+
+\paragraph{Evaluation.} RMSE and MAE in VIX points; out-of-sample $R^2$ against the training
+mean \citep{campbell2008}. The main forecast-accuracy test is the \citet{diebold1995} test with
+the \citet{harvey1997} correction, under squared-error loss, comparing each GARCH model with the
+same model on past VIX alone. LSTM rows use the average of the ten seeds' forecasts, and the
+distribution across seeds is reported separately (Table~\ref{tab:seeds}).
+
+\section{Main result}
+
+\begin{table}[H]
+\centering\small
+\caption{Out-of-sample one-day-ahead forecasts, 528 test days. DM: Diebold--Mariano statistic,
+squared-error loss, of each GARCH model against the same model on past VIX (past-VIX models: against
+the random walk). Negative favours the row's model; $^*$ $p<0.05$. LSTM rows: average of ten
+seeds' forecasts.}\label{tab:main}
+\begin{tabular}{llrrrl}
+\toprule
+Model & Inputs & RMSE & MAE & $R^2_{OS}$ & DM test \\
+\midrule
+HAR   & Past VIX                    & 2.1374 & 1.2379 & 0.7937 & vs RW: $-0.83$ ($p=0.405$) \\
+      & Past VIX + $G_t$            & 2.1368 & 1.2372 & 0.7938 & vs HAR: $-0.40$ ($p=0.690$) \\
+\addlinespace
+Ridge & Past VIX                    & 2.1696 & 1.2671 & 0.7874 & vs RW: $-0.13$ ($p=0.893$) \\
+      & Past VIX + $G_t$            & 2.1689 & 1.2667 & 0.7875 & vs Ridge: $-0.36$ ($p=0.716$) \\
+      & Past VIX + 21 GARCH lags    & 2.1522 & 1.2729 & 0.7908 & vs Ridge: $-0.65$ ($p=0.513$) \\
+\addlinespace
+LSTM  & Past VIX                    & 2.1844 & 1.2430 & 0.7845 & vs RW: $+0.16$ ($p=0.874$) \\
+      & Past VIX + $G_t$            & 2.4640 & 1.3509 & 0.7258 & vs LSTM: $+2.00$ ($p=0.046$)$^*$ \\
+      & Past VIX + 21 GARCH lags    & 2.3090 & 1.2997 & 0.7592 & vs LSTM: $+1.56$ ($p=0.118$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Past VIX versus past VIX + $G_t$.} For the linear models the current GARCH reading adds
+nothing. HAR moves from 2.1374 to 2.1368 and Ridge from 2.1696 to 2.1689. Ridge + $G_t$ selects the
+same penalty as Ridge, and its coefficient on $G_t$ implies that a ten-point rise in GARCH
+volatility raises the VIX forecast by 0.07 points. For the LSTM, adding $G_t$ raises RMSE by 13\%,
+and the DM test rejects equal accuracy in favour of the past-VIX model ($p=0.046$).
+
+\paragraph{$G_t$ versus 21 GARCH lags.} The larger input set does not change the conclusion. Ridge
+with 21 GARCH lags gains 0.8\%, not significantly ($p=0.51$); about a third of that gain comes
+from the heavier penalty it selects, and the rest from the short-run \emph{movement} in $G$, since
+the 21 GARCH coefficients sum to almost zero. Against Ridge + $G_t$ the 21-lag model is not
+significantly different ($p=0.52$). The 21-lag LSTM is less bad than LSTM + $G_t$ but still worse
+than the past-VIX LSTM. So the negative result is not caused by an unnecessarily large GARCH
+input set: the smallest specification shows it as clearly as the largest. HAR on past VIX alone
+remains the most accurate model.
+
+\paragraph{LSTM across paired seeds.} Table~\ref{tab:seeds}. The past-VIX LSTM's own test RMSE
+ranges from 2.117 to 2.328 across seeds, so the comparison is made seed by seed. Adding $G_t$
+raises RMSE in all ten seeds (and validation RMSE in nine); four of the ten per-seed DM tests
+are significantly against GARCH and none in its favour. Adding 21 GARCH lags raises RMSE in eight
+seeds and validation RMSE in all ten; one per-seed DM test is significantly against GARCH, none in
+its favour. Feeding $G_t$ at the last step only, a robustness check, shrinks the loss but does not
+reverse it.
+
+\begin{table}[H]
+\centering\small
+\caption{LSTM test RMSE across ten paired seeds. Paired difference: GARCH-LSTM minus the
+past-VIX LSTM with the same seed. DM: per-seed Diebold--Mariano tests against that same-seed
+LSTM, number significant at 5\% in each direction.}\label{tab:seeds}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrcc}
+\toprule
+ & \multicolumn{4}{c}{Test RMSE across seeds} & Seed-avg. & Median & Seeds & DM sig. \\
+\cmidrule(lr){2-5}
+Inputs & Mean & Min & Median & Max & forecast & paired diff. & worse & better / worse \\
+\midrule
+Past VIX                        & 2.203 & 2.117 & 2.204 & 2.328 & 2.184 & --- & --- & --- \\
+Past VIX + $G_t$                & 2.500 & 2.291 & 2.482 & 2.760 & 2.464 & $+0.285$ & 10 / 10 & 0 / 4 \\
+Past VIX + 21 GARCH lags        & 2.326 & 2.225 & 2.317 & 2.505 & 2.309 & $+0.116$ & 8 / 10 & 0 / 1 \\
+\addlinespace
+\multicolumn{9}{l}{\emph{Robustness: same information, $G_t$ fed at the last step only}} \\
+Past VIX + $G_t$ (last step)    & 2.220 & 2.172 & 2.216 & 2.273 & 2.214 & $+0.029$ & 6 / 10 & 1 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The April 2025 failure of symmetric GARCH}\label{sec:april}
+
+On 9~April~2025 the tariff pause lifted the S\&P~500 by 9.5\%, and the VIX fell from 52.33 to
+33.62. GARCH(1,1) responds to the \emph{squared} return, so it treats a large rise exactly like a
+large fall: $G_t$ jumped from 39.1 to 58.8 and decayed only slowly. Implied volatility does the
+opposite --- it falls after rallies --- so for two weeks the GARCH reading and the VIX pointed in
+opposite directions (Table~\ref{tab:april}).
+
+\begin{table}[H]
+\centering\small
+\caption{Forecasts for the days after the rally (target dates). LSTM columns: seed-averaged
+forecasts.}\label{tab:april}
+\begin{tabular}{lrrrrr}
+\toprule
+Target date & VIX (realised) & $G_t$ & LSTM, past VIX & LSTM + $G_t$ & LSTM + 21 GARCH lags \\
+\midrule
+9 Apr 2025  & 33.62 & 39.10 & 52.03 & 49.63 & 51.03 \\
+10 Apr 2025 & 40.72 & 58.75 & 41.61 & 48.58 & 44.43 \\
+11 Apr 2025 & 37.56 & 58.51 & 42.15 & 49.44 & 47.28 \\
+14 Apr 2025 & 30.89 & 56.03 & 40.62 & 48.42 & 46.37 \\
+15 Apr 2025 & 30.12 & 53.13 & 34.35 & 43.98 & 39.83 \\
+16 Apr 2025 & 32.64 & 50.30 & 31.87 & 40.47 & 35.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The GARCH-LSTMs followed the GARCH reading: from 10 to 22~April, LSTM + $G_t$ stayed 4--10
+points above the past-VIX LSTM. April~2025 contributes $+723$ squared points to its deficit,
+more than its whole-sample total of $+686$; for the 21-lag LSTM the figures are $+310$ and $+296$
+(Figure~\ref{fig:cum}). Ridge + $G_t$ is barely affected, because its weight on $G_t$ is small;
+the 21-lag Ridge actually gains in April, on the sell-off days before the rally. Excluding April~2025, LSTM + $G_t$ is slightly more accurate than the past-VIX
+LSTM (RMSE 1.737 against 1.757, DM $p=0.038$). That exclusion is post hoc and is not evidence for
+GARCH; it shows that what turns a small signal into a significant loss is the symmetric
+response to returns. The skewness left in the Stage~2 GARCH residuals ($-0.65$) pointed to the
+same problem.
+
+\section{Conclusion}
+
+At $h=1$, symmetric GARCH(1,1) does not significantly improve forecasts of the VIX beyond past
+VIX. This holds for HAR, Ridge and the LSTM, with the current GARCH value alone and with 21 lags,
+and across ten paired LSTM seeds. The economic reading is that $\mathrm{VIX}_t$ is itself a
+forward-looking volatility forecast, priced by option markets with more information than a
+GARCH filter on past returns; the two correlate at 0.88 in the training block. Where GARCH and
+the VIX disagree most --- after the April~2025 rally --- the symmetric GARCH reading is wrong, and a
+flexible model that follows it is penalised.
+
+\paragraph{Scope.} One-day horizon, symmetric GARCH(1,1), one 528-day test window containing two
+volatility events. The result does not rule out GARCH information at longer horizons, where
+\citet{fernandes2014} find that exogenous variables begin to matter, or from an asymmetric
+(GJR or EGARCH) variance model.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{2pt}
+
+\bibitem[Campbell and Thompson(2008)]{campbell2008}
+Campbell, J.~Y. and S.~B. Thompson (2008). Predicting excess stock returns out of sample: Can
+anything beat the historical average? \emph{Review of Financial Studies} 21(4), 1509--1531.
+
+\bibitem[Clark and West(2007)]{clark2007}
+Clark, T.~E. and K.~D. West (2007). Approximately normal tests for equal predictive accuracy in
+nested models. \emph{Journal of Econometrics} 138(1), 291--311.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Diebold, F.~X. and R.~S. Mariano (1995). Comparing predictive accuracy. \emph{Journal of
+Business \& Economic Statistics} 13(3), 253--263.
+
+\bibitem[Fernandes et al.(2014)]{fernandes2014}
+Fernandes, M., M.~C. Medeiros, and M.~Scharth (2014). Modeling and predicting the CBOE market
+volatility index. \emph{Journal of Banking \& Finance} 40, 1--10.
+
+\bibitem[Harvey et al.(1997)]{harvey1997}
+Harvey, D., S.~Leybourne, and P.~Newbold (1997). Testing the equality of prediction mean
+squared errors. \emph{International Journal of Forecasting} 13(2), 281--291.
+
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Supporting checks}\label{app:checks}
+
+\begin{table}[H]
+\centering\small
+\caption{Secondary checks. CW: \citet{clark2007} test for nested models, one-sided, $H_1$: the
+GARCH model is more accurate.}\label{tab:checks}
+\begin{tabular}{p{7.2cm}p{8.6cm}}
+\toprule
+Check & Result \\
+\midrule
+Clark--West, Ridge vs Ridge + $G_t$ / + 21 lags & $p=0.32$ / $p=0.071$ (0.107 against the same-penalty control) \\
+Clark--West, HAR vs HAR + $G_t$ & $p=0.32$ \\
+Shrinkage control: past-VIX Ridge at the 21-lag model's penalty & RMSE 2.1640, so about 0.012 of the 21-lag gain is due to GARCH \\
+Absolute-error loss (DM) & no GARCH model better; LSTM + $G_t$ and + 21 lags significantly worse ($p=0.005$, $0.011$) \\
+All eight Stage~4 GARCH variables, Ridge + $G_t$ & test RMSE 2.165--2.169 (Ridge 2.1696); DM $p$ 0.41--0.72 \\
+All eight variables, Ridge + 21 lags & RMSE $-0.011$ to $-0.022$; DM $p\geq0.45$; CW $p$ 0.054--0.080 \\
+Validation block & every 21-lag variant worse than Ridge (1.136--1.166 vs 1.121); $G_t$ variants level (1.120--1.121) \\
+Calm (VIX $\le 25$) vs stress days (38) & only the 21-lag Ridge gains, on stress days (6.19 vs 6.32); both GARCH-LSTMs lose on stress days \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Figures}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig1_cumulative_gain.png}
+\caption{Cumulative squared-error gain from adding GARCH (past-VIX model minus GARCH model; above
+zero means GARCH helps). Solid: $G_t$ only; dotted: 21 GARCH lags. Ridge + $G_t$ and HAR + $G_t$
+stay at zero. Both LSTM lines gain briefly during the sell-off and then fall sharply after the
+9~April~2025 rally (vertical line).}\label{fig:cum}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.7\textwidth]{fig2_seed_pairs.png}
+\caption{LSTM test RMSE for each of the ten seeds under the three input sets; lines join the
+runs of one seed, bars mark the median. Adding $G_t$ raises RMSE for every seed.}\label{fig:seeds}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\textwidth]{fig3_ridge_coefficients.png}
+\caption{Ridge coefficients by lag, in scaled units, for the 21-lag model. The GARCH
+coefficients are positive at lag 0 and largely offset behind it (sum $+0.0003$), so the model
+reads the latest change in GARCH volatility, not its level.}\label{fig:coef}
+\end{figure}
+
+\end{document}
