@@ -59,9 +59,9 @@ def met(c):
 ytrain_mean=None
 def rm(c): e=y-f[c].values; return np.sqrt((e**2).mean()),np.abs(e).mean()
 rw=rm('Random walk')[0]
-spec=[('HAR','Past VIX','HAR',None,None),('','Past VIX + G~t~','HAR + GARCH','HAR','HAR + GARCH vs HAR'),
-      ('Ridge','Past VIX','Ridge',None,None),('','Past VIX + G~t~','Ridge + G_t','Ridge','Ridge + G_t vs Ridge'),('','Past VIX + 21 GARCH lags','Ridge + GARCH','Ridge','Ridge + GARCH vs Ridge'),
-      ('LSTM','Past VIX','LSTM',None,None),('','Past VIX + G~t~','LSTM + G_t','LSTM','LSTM + G_t vs LSTM'),('','Past VIX + 21 GARCH lags','LSTM + GARCH','LSTM','LSTM + GARCH vs LSTM')]
+spec=[('HAR','Past VIX','HAR',None,None),('','Past VIX + GARCHVOL~t,1~','HAR + GARCH','HAR','HAR + GARCH vs HAR'),
+      ('Ridge','Past VIX','Ridge',None,None),('','Past VIX + GARCHVOL~t,1~','Ridge + G_t','Ridge','Ridge + G_t vs Ridge'),('','Past VIX + 21 GARCH lags','Ridge + GARCH','Ridge','Ridge + GARCH vs Ridge'),
+      ('LSTM','Past VIX','LSTM',None,None),('','Past VIX + GARCHVOL~t,1~','LSTM + G_t','LSTM','LSTM + G_t vs LSTM'),('','Past VIX + 21 GARCH lags','LSTM + GARCH','LSTM','LSTM + GARCH vs LSTM')]
 cwp={'HAR + GARCH':'0.316','Ridge + G_t':'0.321','Ridge + GARCH':'0.071†'}
 rows=[]
 for m,inp,col,base,test in spec:
@@ -106,7 +106,7 @@ for H in [1,5,10,22]:
                 ch=(r[f'RMSE {k}: G']/r[f'RMSE {k}: none']-1)*100
                 row.append(f"{num(ch,1,True)} ({pfmt(r[pk])}){star(r[pk])}")
         rows.append(row)
-T['t5b']=md(['h','Measure','HAR + G: all','normal','high','Ridge + G: all','normal','high'],rows,['r','l','r','r','r','r','r','r'])
+T['t5b']=md(['h','Measure','HAR: all','normal','high','Ridge: all','normal','high'],rows,['r','l','r','r','r','r','r','r'])
 # ---- Appendix A1 asymmetry
 fl=pd.read_csv(U+'stage6_family_likelihood.csv')
 rows=[[r.model if r.model!='GJR' else 'GJR-GARCH',f"{r['log-lik']:,.1f}".replace('-',MINUS),f"{r.BIC:,.1f}",int(r.params),'—' if 'nan' in r['gamma (t-stat)'] else r['gamma (t-stat)'].replace('-',MINUS).replace('+','+').replace('(+','(').replace('('+MINUS,'('+MINUS)] for _,r in fl.iterrows()]
@@ -134,5 +134,6 @@ for _,r in p.iterrows():
     rows.append([int(r.h) if r['GARCH input']=='GARCH' else '',r['GARCH input'],f"{num(r['Ridge+G_t %'],2,True)} ({pfmt(r['Ridge+G_t p'])}){star(r['Ridge+G_t p'])}",pfmt(r['p vs same-alpha']),f"{num(q['%'],2,True)} ({pfmt(q.p)}){star(q.p)}",
       f"{num(r['LSTM+G_t %'],1,True)} ({pfmt(r['LSTM+G_t p'])}){star(r['LSTM+G_t p'])}",f"{int(r['seeds worse (test)'])}/10",f"{int(r['DM sig. better'])} / {int(r['DM sig. worse'])}"])
 T['a4']=md(['h','Measure','Ridge + GARCHVOL~t,h~: Δ% (p), test','p vs. same-penalty Ridge','Ridge + GARCHVOL~t,h~: Δ% (p), 2017–2026','LSTM + GARCHVOL~t,h~: Δ% (p), test','Seeds worse','Per-seed DM: better / worse'],rows,['r','l','r','r','r','r','r','r'])
-json.dump(T,open('tables.json','w'),ensure_ascii=False,indent=1)
+with open('tables.json', 'w', encoding='utf-8') as f:
+    json.dump(T, f, ensure_ascii=False, indent=1)
 print(T['t3'])

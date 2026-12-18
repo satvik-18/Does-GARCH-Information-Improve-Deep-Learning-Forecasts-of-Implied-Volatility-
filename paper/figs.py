@@ -40,9 +40,9 @@ print('fig1 peaks',df.GARCH.idxmax(),df.GARCH.max(),df.GJR.max(),df.EGARCH.max()
 f=pd.read_csv(R+'stage5/results/stage5_test_forecasts.csv',parse_dates=['Date']).set_index('Date')
 assert len(f)==528
 def cum(base,alt): return ((f.VIX-f[base])**2-(f.VIX-f[alt])**2).cumsum()
-pairs={'HAR':[('HAR','HAR + GARCH','+ $G_t$')],
-       'Ridge':[('Ridge','Ridge + G_t','+ $G_t$'),('Ridge','Ridge + GARCH','+ 21 GARCH lags')],
-       'LSTM':[('LSTM','LSTM + G_t','+ $G_t$'),('LSTM','LSTM + GARCH','+ 21 GARCH lags')]}
+pairs={'HAR':[('HAR','HAR + GARCH',r'+ $\mathrm{GARCHVOL}_{t,1}$')],
+       'Ridge':[('Ridge','Ridge + G_t',r'+ $\mathrm{GARCHVOL}_{t,1}$'),('Ridge','Ridge + GARCH','+ 21 GARCH lags')],
+       'LSTM':[('LSTM','LSTM + G_t',r'+ $\mathrm{GARCHVOL}_{t,1}$'),('LSTM','LSTM + GARCH','+ 21 GARCH lags')]}
 a6=pd.read_csv(U+'stage6/results/stage6_2_asymmetric.csv')
 fig=plt.figure(figsize=(6.6,5.6)); gs=fig.add_gridspec(2,3,height_ratios=[1,1],hspace=0.62,wspace=0.12)
 top=[fig.add_subplot(gs[0,i]) for i in range(3)]; bot=[fig.add_subplot(gs[1,i]) for i in range(3)]
@@ -50,7 +50,7 @@ rally=pd.Timestamp('2025-04-09')
 for i,(m,ps) in enumerate(pairs.items()):
     a=top[i]; a.axhline(0,color='#8a8983',lw=0.6); a.axvline(rally,color='#8a8983',lw=0.6,ls=':')
     for base,alt,lab in ps:
-        s=cum(base,alt); a.plot(s.index,s.values,color=C['GARCH'],lw=1.3,ls='-' if 'G_t' in lab else (0,(4,2)),label=lab)
+        s=cum(base,alt); a.plot(s.index,s.values,color=C['GARCH'],lw=1.3,ls='-' if lab != '+ 21 GARCH lags' else (0,(4,2)),label=lab)
         print(m,lab,'final cum gain',round(s.iloc[-1],1),'April',round(s['2025-04-30']-s[:'2025-03-31'].iloc[-1],1))
     a.set_title(m); a.set_ylim(-800,150)
     a.xaxis.set_major_locator(mdates.MonthLocator(bymonth=(1,7))); a.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
@@ -71,7 +71,7 @@ for i,m in enumerate(['HAR','Ridge','LSTM']):
 bot[0].set_ylabel('Change in test RMSE (%)\n(below 0: GARCH helps)')
 bot[0].legend(loc='upper left',handlelength=1.2)
 fig.text(0.01,0.985,'(a) One-day horizon: cumulative gain from adding symmetric GARCH',fontsize=9,fontweight='bold',va='top')
-fig.text(0.01,0.475,'(b) All horizons: change in RMSE from adding 21 lags of each GARCH measure',fontsize=9,fontweight='bold',va='top')
+fig.text(0.01,0.475,'(b) All horizons: adding GARCH measures (HAR: current; Ridge/LSTM: 21 lags)',fontsize=9,fontweight='bold',va='top')
 fig.subplots_adjust(left=0.13,right=0.985,top=0.905,bottom=0.085)
 fig.savefig('figures/fig2_gain_loss.png'); plt.close(fig)
 # ---------- Figure 3

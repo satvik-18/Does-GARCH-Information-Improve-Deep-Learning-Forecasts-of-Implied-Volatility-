@@ -1,0 +1,39 @@
+{
+  "status": "linear complete; LSTM not run",
+  "horizons": [
+    1,
+    5,
+    10,
+    22
+  ],
+  "families": [
+    "garch",
+    "gjr",
+    "egarch"
+  ],
+  "lookback": 21,
+  "specification": "exp_t",
+  "paired_lstm_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "completed_lstm_jobs": 0,
+  "split": "original Stage 6 chronological 70/15/15 with L-1+h embargo",
+  "target_and_vix_inputs": "natural log; GARCH in original annualised volatility units",
+  "retransformation": "exp and validation-only residual smearing; smearing not conditional bias guarantee",
+  "ridge_tuning": "validation RMSE in VIX levels using exp, as in Stage 3 log robustness",
+  "lstm_tuning": "original Stage 6 architecture; validation log MSE early stopping; per-seed level forecasts then ensemble",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3",
+  "scipy": "1.17.0",
+  "sklearn": "1.8.0"
+}
