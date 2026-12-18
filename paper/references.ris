@@ -14,6 +14,23 @@ UR  - https://doi.org/10.2307/2527343
 ER  - 
 
 TY  - JOUR
+AU  - Arratia, Argimiro
+AU  - El Daou, Mahmoud
+AU  - Kagerhuber, Jan
+AU  - Smolyarova, Yulia
+PY  - 2026
+TI  - Examining challenges in implied volatility forecasting: A critical review of data leakage and feature engineering combined with high-complexity models
+JO  - Computational Economics
+T2  - Computational Economics
+VL  - 68
+IS  - 4
+SP  - 3323
+EP  - 3345
+DO  - 10.1007/s10614-025-11172-z
+UR  - https://doi.org/10.1007/s10614-025-11172-z
+ER  - 
+
+TY  - JOUR
 AU  - Bekaert, Geert
 AU  - Hoerova, Marie
 PY  - 2014
@@ -235,6 +252,21 @@ SP  - 111
 EP  - 129
 DO  - 10.1016/j.jempfin.2017.12.008
 UR  - https://doi.org/10.1016/j.jempfin.2017.12.008
+ER  - 
+
+TY  - JOUR
+AU  - Degiannakis, Stavros
+AU  - Kafousaki, Eleftheria
+PY  - 2025
+TI  - Disaggregating VIX
+JO  - International Journal of Forecasting
+T2  - International Journal of Forecasting
+VL  - 41
+IS  - 4
+SP  - 1559
+EP  - 1588
+DO  - 10.1016/j.ijforecast.2025.01.007
+UR  - https://doi.org/10.1016/j.ijforecast.2025.01.007
 ER  - 
 
 TY  - JOUR

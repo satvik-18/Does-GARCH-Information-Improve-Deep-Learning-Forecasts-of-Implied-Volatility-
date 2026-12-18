@@ -81,6 +81,8 @@ fmt('Table Caption',10.5,before=12,after=4,line=1.15,align=L,keep=True)
 fmt('Panel',10,before=6,after=3,line=1.0,align=L,keep=True)
 fmt('Table Note',9,before=4,after=12,line=1.0,align=J)
 fmt('Reference',11,after=4,line=1.0,align=L,left=0.4,first=-0.4)
+_ref=[x for x in S if x.name=='Reference' and x.type==1]
+if _ref: _ref[0].paragraph_format.keep_together=True; _ref[0].paragraph_format.widow_control=True  # an entry (e.g. a long DOI line) never splits across pages
 fmt('Image Caption',10,after=12,line=1.15,align=J); fmt('Captioned Figure',10,after=4,line=1.0,align=C,keep=True)
 for st in S:
     if st.type==1 and st.name.startswith('Heading'): st.font.color.rgb=RGBColor(0,0,0)

@@ -1,5 +1,7 @@
 Andersen, T. G., & Bollerslev, T. (1998). Answering the skeptics: Yes, standard volatility models do provide accurate forecasts. *International Economic Review*, *39*(4), 885–905. https://doi.org/10.2307/2527343
 
+Arratia, A., El Daou, M., Kagerhuber, J., & Smolyarova, Y. (2026). Examining challenges in implied volatility forecasting: A critical review of data leakage and feature engineering combined with high-complexity models. *Computational Economics*, *68*(4), 3323–3345. https://doi.org/10.1007/s10614-025-11172-z
+
 Bekaert, G., & Hoerova, M. (2014). The VIX, the variance premium and stock market volatility. *Journal of Econometrics*, *183*(2), 181–192. https://doi.org/10.1016/j.jeconom.2014.05.008
 
 Bekaert, G., & Wu, G. (2000). Asymmetric volatility and risk in equity markets. *Review of Financial Studies*, *13*(1), 1–42. https://doi.org/10.1093/rfs/13.1.1
@@ -29,6 +31,8 @@ Clark, T. E., & West, K. D. (2007). Approximately normal tests for equal predict
 Corsi, F. (2009). A simple approximate long-memory model of realized volatility. *Journal of Financial Econometrics*, *7*(2), 174–196. https://doi.org/10.1093/jjfinec/nbp001
 
 Degiannakis, S., Filis, G., & Hassani, H. (2018). Forecasting global stock market implied volatility indices. *Journal of Empirical Finance*, *46*, 111–129. https://doi.org/10.1016/j.jempfin.2017.12.008
+
+Degiannakis, S., & Kafousaki, E. (2025). Disaggregating VIX. *International Journal of Forecasting*, *41*(4), 1559–1588. https://doi.org/10.1016/j.ijforecast.2025.01.007
 
 Dickey, D. A., & Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a unit root. *Journal of the American Statistical Association*, *74*(366), 427–431. https://doi.org/10.1080/01621459.1979.10482531
 

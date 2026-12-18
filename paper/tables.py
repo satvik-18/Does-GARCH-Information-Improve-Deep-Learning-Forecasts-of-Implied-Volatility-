@@ -85,7 +85,7 @@ for H in [1,5,10,22]:
     rows.append(['','Ridge',num(b)]+cell(p.loc[H,'Ridge+G_t RMSE'],b,p.loc[H,'Ridge+G_t p'])+cell(g.RMSE,b,g['p (MSE)']))
     b=sub.loc['LSTM'].RMSE; g=sub.loc['LSTM + GARCH']
     rows.append(['','LSTM',num(b)]+cell(p.loc[H,'LSTM+G_t RMSE'],b,p.loc[H,'LSTM+G_t p'])+cell(g.RMSE,b,g['p (MSE)']))
-T['t4']=md(['h','Model','Past VIX: RMSE','+ G~t~: RMSE','Δ (%)','DM p','+ 21 lags: RMSE','Δ (%)','DM p'],rows,['r','l','r','r','r','r','r','r','r'])
+T['t4']=md(['h','Model','Past VIX: RMSE','+ GARCHVOL~t,h~: RMSE','Δ (%)','DM p','+ 21 GARCH lags: RMSE','Δ (%)','DM p'],rows,['r','l','r','r','r','r','r','r','r'])
 # ---- Table 5A families
 rows=[]
 for H in [1,5,10,22]:
@@ -133,6 +133,6 @@ for _,r in p.iterrows():
     q=pr[(pr.h==r.h)&(pr['GARCH input']==r['GARCH input'])].iloc[0]
     rows.append([int(r.h) if r['GARCH input']=='GARCH' else '',r['GARCH input'],f"{num(r['Ridge+G_t %'],2,True)} ({pfmt(r['Ridge+G_t p'])}){star(r['Ridge+G_t p'])}",pfmt(r['p vs same-alpha']),f"{num(q['%'],2,True)} ({pfmt(q.p)}){star(q.p)}",
       f"{num(r['LSTM+G_t %'],1,True)} ({pfmt(r['LSTM+G_t p'])}){star(r['LSTM+G_t p'])}",f"{int(r['seeds worse (test)'])}/10",f"{int(r['DM sig. better'])} / {int(r['DM sig. worse'])}"])
-T['a4']=md(['h','Measure','Ridge + G~t~: Δ% (p), test','p vs. same-penalty Ridge','Ridge + G~t~: Δ% (p), 2017–2026','LSTM + G~t~: Δ% (p), test','Seeds worse','Per-seed DM: better / worse'],rows,['r','l','r','r','r','r','r','r'])
+T['a4']=md(['h','Measure','Ridge + GARCHVOL~t,h~: Δ% (p), test','p vs. same-penalty Ridge','Ridge + GARCHVOL~t,h~: Δ% (p), 2017–2026','LSTM + GARCHVOL~t,h~: Δ% (p), test','Seeds worse','Per-seed DM: better / worse'],rows,['r','l','r','r','r','r','r','r'])
 json.dump(T,open('tables.json','w'),ensure_ascii=False,indent=1)
 print(T['t3'])

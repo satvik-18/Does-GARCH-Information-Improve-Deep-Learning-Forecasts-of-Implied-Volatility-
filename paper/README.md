@@ -11,7 +11,7 @@ files of Stages 2–6; no new model was estimated.
 | `manuscript.md` | The text (Markdown with LaTeX equations); tables, references and appendix are inserted by `build.py` |
 | `tables.py` → `tables.json` | Tables 1–5 and A1–A4, built from `../stage2`, `../stage3`, `../stage5`, `../stage6` result files |
 | `figs.py` → `figures/` | Figures 1–3 |
-| `refs.py` → `refs.md`, `references.ris`, `references.bib` | The 47 references; every entry checked against its Crossref record (Kingma & Ba is an arXiv/ICLR paper) |
+| `refs.py` → `refs.md`, `references.ris`, `references.bib` | The 49 references; every entry checked against its Crossref record (Kingma & Ba is an arXiv/ICLR paper) |
 | `build.py`, `normalize_lib.py` | pandoc + python-docx build of the Word file |
 | `wc.py` | Word count by section |
 
