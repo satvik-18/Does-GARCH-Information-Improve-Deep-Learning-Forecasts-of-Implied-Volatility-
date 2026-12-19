@@ -134,19 +134,29 @@ for _,r in p.iterrows():
     rows.append([int(r.h) if r['GARCH input']=='GARCH' else '',r['GARCH input'],f"{num(r['Ridge+G_t %'],2,True)} ({pfmt(r['Ridge+G_t p'])}){star(r['Ridge+G_t p'])}",pfmt(r['p vs same-alpha']),f"{num(q['%'],2,True)} ({pfmt(q.p)}){star(q.p)}",
       f"{num(r['LSTM+G_t %'],1,True)} ({pfmt(r['LSTM+G_t p'])}){star(r['LSTM+G_t p'])}",f"{int(r['seeds worse (test)'])}/10",f"{int(r['DM sig. better'])} / {int(r['DM sig. worse'])}"])
 T['a4']=md(['h','Measure','Ridge + GARCHVOL~t,h~: Δ% (p), test','p vs. same-penalty Ridge','Ridge + GARCHVOL~t,h~: Δ% (p), 2017–2026','LSTM + GARCHVOL~t,h~: Δ% (p), test','Seeds worse','Per-seed DM: better / worse'],rows,['r','l','r','r','r','r','r','r'])
-# ---- A5 log-VIX robustness: verified linear comparisons, all three families
-# Deliberately read only the linear-only run so the manuscript scope is explicit.
-logv = pd.read_csv(R+'stage6/results/log_vix/h1-5-10-22_garch-gjr-egarch_linear/stage6_8_log_vix_comparisons.csv')
-assert len(logv) == 72 and not logv.duplicated(['h','model','family','input','retransform']).any()
-assert set(logv['model']) == {'HAR','Ridge'} and set(logv['family']) == {'GARCH','GJR','EGARCH'}
+# ---- A5 log-VIX robustness: complete HAR/Ridge/LSTM comparisons, all three families
+logdir = R+'stage6/results/log_vix/h1-5-10-22_garch-gjr-egarch_full/'
+with open(logdir+'stage6_8_log_vix_metadata.json', encoding='utf-8') as f:
+    logmeta=json.load(f)
+assert logmeta['status']=='complete' and logmeta['completed_lstm_jobs']==280
+logv = pd.read_csv(logdir+'stage6_8_log_vix_comparisons.csv')
+seeds = pd.read_csv(logdir+'stage6_8_log_vix_lstm_seeds.csv')
+assert len(logv) == 120 and not logv.duplicated(['h','model','family','input','retransform']).any()
+assert set(logv['model']) == {'HAR','Ridge','LSTM'} and set(logv['family']) == {'GARCH','GJR','EGARCH'}
 assert set(logv['h']) == {1,5,10,22} and set(logv['retransform']) == {'exp','smearing'}
-assert (logv['n_seeds'] == 0).all()
+assert (logv.loc[logv.model=='LSTM','n_seeds'] == 10).all()
+assert (logv.loc[logv.model!='LSTM','n_seeds'] == 0).all()
+assert len(seeds)==480 and not seeds.duplicated(['h','family','input','retransform','seed']).any()
+assert set(seeds.seed)==set(range(10))
+assert seeds.groupby(['h','family','input','retransform']).ngroups==48
+assert seeds.groupby(['h','family','input','retransform']).seed.apply(lambda x: sorted(x)==list(range(10))).all()
+assert (logv['n_test']==logv.h.map({1:528,5:524,10:518,22:504})).all()
 assert logv[['baseline_rmse','augmented_rmse','delta_rmse_pct','p_squared','p_absolute']].notna().all().all()
 assert np.allclose(logv['delta_rmse_pct'], 100*(logv['augmented_rmse']/logv['baseline_rmse']-1))
 for method, key in [('exp','a5a'),('smearing','a5b')]:
     rows=[]
     for H in [1,5,10,22]:
-        for m, inp in [('HAR','current'),('Ridge','current'),('Ridge','21_lags')]:
+        for m, inp in [('HAR','current'),('Ridge','current'),('Ridge','21_lags'),('LSTM','current'),('LSTM','21_lags')]:
             d=logv[(logv.h==H)&(logv.model==m)&(logv['input']==inp)&(logv.retransform==method)].set_index('family')
             assert len(d)==3 and np.allclose(d.baseline_rmse, d.baseline_rmse.iloc[0])
             cells=[f"{'0.00' if abs(d.loc[k,'delta_rmse_pct'])<0.005 else num(d.loc[k,'delta_rmse_pct'],2,True)} ({pfmt(d.loc[k,'p_squared'])}){star(d.loc[k,'p_squared'])}" for k in ['GARCH','GJR','EGARCH']]

@@ -2,9 +2,10 @@
 
 ## Scope and how to run
 
-Extract this package at the root of the existing forecasting repository. It adds
-`stage6/run_log_vix.py` and isolated results; it does not change original
-level-VIX files, the Stage 6 model library, or the paper.
+The completed full run is committed on the `ijf-revision-text-edits` branch
+since `6b0d51d5708d11f5dd921c392932f390ffd6615e`. The original Stage 6
+model library, script and level-VIX results are unchanged. The manuscript
+uses the archived full-run results; no retraining is needed to rebuild it.
 
 From the repository root in the existing virtual environment:
 
@@ -59,39 +60,60 @@ re-estimated.
 - RMSE, MAE and matched DM tests are in VIX levels. Negative percentage
   differences and negative DM statistics favour the augmented model.
 
-## Verified linear results (not a finished LSTM experiment)
+## Completed results
 
-The two `*_linear` result directories contain the actual runs on the archived
-data, with both retransformation methods. Twenty original level-data RMSE
-benchmarks were also reproduced within 1e-8 for all four horizons, using the
-original Stage 6 linear model library.
+The full results, generated in the author's local environment, are saved under
+`results/log_vix/h1-5-10-22_garch-gjr-egarch_full/`:
 
-Symmetric GARCH alone (12 HAR/Ridge comparisons for each retransformation):
-- Exponentiation: largest RMSE reduction 1.143%; range -1.143% to +1.454%.
-- Smearing: largest RMSE reduction 1.146%; range -1.146% to +1.602%.
-- No squared-loss or absolute-loss DM rejection at 5% in either case.
+- `stage6_8_log_vix_comparisons.csv`: 120 matched comparisons, 60 per
+  retransformation rule (36 HAR/Ridge and 24 LSTM).
+- `stage6_8_log_vix_forecasts.csv`: 62,220 date-level paired forecast rows.
+- `stage6_8_log_vix_lstm_seeds.csv`: 480 paired-seed comparisons.
+- `stage6_8_log_vix_metadata.json`: completed status, 280 LSTM jobs, experimental
+  design and exact software versions.
 
-All three GARCH families (36 HAR/Ridge comparisons for each retransformation):
-- No squared-loss DM rejection at 5% for either retransformation.
-- No absolute-loss DM rejection at 5% for exponentiation.
-- With smearing, Ridge + 21 GJR-GARCH lags at h=1 gives a nominal
-  absolute-loss p=0.045604 (MAE change -1.119%; RMSE change -1.198%,
-  squared-loss p=0.251215). This isolated gain is not robust across losses
-  or retransforms and must not be omitted from any manuscript summary.
+The 280 per-network `.npz` forecast caches are in `results/log_vix/cache/` and
+the original linear-only runs remain in their respective directories. The
+metadata records Python 3.12.1, NumPy 2.5.3, pandas 3.0.6, SciPy 1.18.1,
+scikit-learn 1.9.1 and CPU PyTorch 2.14.0; reproducing under different versions
+may change numerical results.
 
-The LSTM was NOT run in the preparation environment, which lacks PyTorch.
-The script is syntax-checked and its linear path is tested, but the full
-neural-network path must be executed in the repository's PyTorch environment.
+### Main findings
 
-## Results to return after the full run
+- For HAR/Ridge, the largest RMSE reductions are 1.19% (direct exponentiation)
+  and 1.20% (smearing). No squared-loss gain is significant at 5%. One-day
+  Ridge with 21 GJR-GARCH lags has a nominal smearing-adjusted MAE gain of
+  1.12% (p = 0.046); squared-loss p = 0.251.
+- At h = 22, LSTM with 21 symmetric GARCH lags and LSTM with current GJR-GARCH
+  reduce RMSE by 4.50% and 4.87% (squared-loss p = 0.042 and 0.049) under
+  direct exponentiation. These improve on their paired benchmarks in eight
+  and nine of ten seeds, respectively. With smearing, their RMSE gains remain
+  but the p-values are 0.062 and 0.085; neither is significant at 5%, and
+  both augmented networks remain less accurate than the log-HAR baseline
+  under either retransformation. At h = 5 the current symmetric GARCH input
+  raises LSTM RMSE by 19.63% (direct exponentiation) and 20.11% (smearing).
+- Only eight of 24 LSTM comparisons improve RMSE under each retransformation.
+  No LSTM comparison is significant at 5% under smearing for either loss.
+  The nominal 22-day gains are therefore reported with appropriate caution,
+  rather than interpreted as a robust incremental forecasting improvement.
 
-Find the full-run output directory printed by the script, under
-`stage6/results/log_vix/`. Return:
-- `stage6_8_log_vix_comparisons.csv`
-- `stage6_8_log_vix_lstm_seeds.csv`
-- `stage6_8_log_vix_metadata.json` (status must be "complete")
-- optionally `stage6_8_log_vix_forecasts.csv` for audit
+All 120 comparisons were verified against the saved forecasts, and dates,
+forecast horizons and actual VIX values were checked against the original
+SOP-Econ data. All 480 seed comparisons and the 48 ensemble LSTM comparisons
+were additionally checked against the 280 archived network caches. The level-VIX
+and no-embargo results are unaffected.
 
-Do not claim that the main deep-learning conclusion is unchanged until the
-paired-seed LSTM results have been examined. The manuscript appendix table and
-revision narrative can then be prepared from actual results.
+## Rebuild the manuscript without retraining
+
+From the repository root:
+
+```powershell
+cd paper
+python tables.py
+python build.py
+```
+
+Table A5 now includes all three forecasting models in both panels. Read the
+updated Section 5.2.5 for discussion; Table A6 remains the linear-only
+no-embargo sensitivity. The original model scripts and all committed results
+are unmodified.
